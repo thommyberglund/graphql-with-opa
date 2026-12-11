@@ -22,3 +22,6 @@ target/
 
 # IntelliJ
 .idea
+
+# LLM
+skills/
