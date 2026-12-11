@@ -1,0 +1,15 @@
+services:
+  opa:
+    image: openpolicyagent/opa:latest
+    container_name: graphql-to-opa
+    ports:
+      - "8181:8181"
+    volumes:
+      - ./java/opa:/policies:ro
+    command:
+      - "run"
+      - "--server"
+      - "--watch"
+      - "--addr=0.0.0.0:8181"
+      - "/policies"
+    restart: unless-stopped

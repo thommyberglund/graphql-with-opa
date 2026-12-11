@@ -1,0 +1,854 @@
+[
+  {
+    "keys": [
+      "value"
+    ],
+    "length": 1,
+    "_fields": [
+      {
+        "FORMERLY_RULED": {
+          "type": "relationship",
+          "count": {
+            "low": 1,
+            "high": 0
+          },
+          "properties": {}
+        },
+        "INFLUENCED_BY": {
+          "type": "relationship",
+          "count": {
+            "low": 1,
+            "high": 0
+          },
+          "properties": {
+            "principle": {
+              "existence": false,
+              "type": "STRING",
+              "array": false,
+              "indexed": false
+            }
+          }
+        },
+        "Organization": {
+          "count": {
+            "low": 2,
+            "high": 0
+          },
+          "relationships": {
+            "INFLUENCED_BY": {
+              "count": {
+                "low": 0,
+                "high": 0
+              },
+              "properties": {
+                "principle": {
+                  "existence": false,
+                  "type": "STRING",
+                  "array": false,
+                  "indexed": false
+                }
+              },
+              "direction": "out",
+              "labels": [
+                "HigherPower"
+              ]
+            },
+            "GUARDS": {
+              "count": {
+                "low": 0,
+                "high": 0
+              },
+              "properties": {
+                "state": {
+                  "existence": false,
+                  "type": "STRING",
+                  "array": false,
+                  "indexed": false
+                }
+              },
+              "direction": "out",
+              "labels": [
+                "Location"
+              ]
+            },
+            "RIVAL_OF": {
+              "count": {
+                "low": 0,
+                "high": 0
+              },
+              "properties": {
+                "theater": {
+                  "existence": false,
+                  "type": "STRING",
+                  "array": false,
+                  "indexed": false
+                }
+              },
+              "direction": "out",
+              "labels": [
+                "HigherPower",
+                "Organization"
+              ]
+            },
+            "OPERATES_IN": {
+              "count": {
+                "low": 0,
+                "high": 0
+              },
+              "properties": {
+                "activity": {
+                  "existence": false,
+                  "type": "STRING",
+                  "array": false,
+                  "indexed": false
+                }
+              },
+              "direction": "out",
+              "labels": [
+                "Location"
+              ]
+            },
+            "LOYAL_TO": {
+              "count": {
+                "low": 0,
+                "high": 0
+              },
+              "properties": {
+                "status": {
+                  "existence": false,
+                  "type": "STRING",
+                  "array": false,
+                  "indexed": false
+                }
+              },
+              "direction": "out",
+              "labels": [
+                "HigherPower"
+              ]
+            },
+            "INVOLVES": {
+              "count": {
+                "low": 7,
+                "high": 0
+              },
+              "properties": {},
+              "direction": "in",
+              "labels": [
+                "PlotThread"
+              ]
+            }
+          },
+          "type": "node",
+          "properties": {
+            "name": {
+              "existence": false,
+              "type": "STRING",
+              "indexed": false,
+              "unique": false
+            },
+            "id": {
+              "existence": false,
+              "type": "STRING",
+              "indexed": false,
+              "unique": false
+            },
+            "activity": {
+              "existence": false,
+              "type": "STRING",
+              "indexed": false,
+              "unique": false
+            },
+            "kind": {
+              "existence": false,
+              "type": "STRING",
+              "indexed": false,
+              "unique": false
+            },
+            "status": {
+              "existence": false,
+              "type": "STRING",
+              "indexed": false,
+              "unique": false
+            }
+          },
+          "labels": []
+        },
+        "Character": {
+          "count": {
+            "low": 3,
+            "high": 0
+          },
+          "relationships": {
+            "RELATION": {
+              "count": {
+                "low": 1,
+                "high": 0
+              },
+              "properties": {
+                "strength": {
+                  "existence": false,
+                  "type": "INTEGER",
+                  "array": false,
+                  "indexed": false
+                },
+                "nature": {
+                  "existence": false,
+                  "type": "STRING",
+                  "array": false,
+                  "indexed": false
+                },
+                "asymmetric": {
+                  "existence": false,
+                  "type": "BOOLEAN",
+                  "array": false,
+                  "indexed": false
+                }
+              },
+              "direction": "out",
+              "labels": [
+                "Character"
+              ]
+            },
+            "POV_CHARACTER": {
+              "count": {
+                "low": 1,
+                "high": 0
+              },
+              "properties": {},
+              "direction": "in",
+              "labels": [
+                "Scene"
+              ]
+            },
+            "FEATURES": {
+              "count": {
+                "low": 3,
+                "high": 0
+              },
+              "properties": {},
+              "direction": "in",
+              "labels": [
+                "Scene"
+              ]
+            }
+          },
+          "type": "node",
+          "properties": {
+            "name": {
+              "existence": false,
+              "type": "STRING",
+              "indexed": false,
+              "unique": false
+            },
+            "role": {
+              "existence": false,
+              "type": "STRING",
+              "indexed": false,
+              "unique": false
+            },
+            "id": {
+              "existence": false,
+              "type": "STRING",
+              "indexed": false,
+              "unique": false
+            },
+            "occupation": {
+              "existence": false,
+              "type": "STRING",
+              "indexed": false,
+              "unique": false
+            },
+            "pov_eligible": {
+              "existence": false,
+              "type": "BOOLEAN",
+              "indexed": false,
+              "unique": false
+            },
+            "status": {
+              "existence": false,
+              "type": "STRING",
+              "indexed": false,
+              "unique": false
+            }
+          },
+          "labels": []
+        },
+        "RELATION": {
+          "type": "relationship",
+          "count": {
+            "low": 3,
+            "high": 0
+          },
+          "properties": {
+            "strength": {
+              "existence": false,
+              "type": "INTEGER",
+              "array": false,
+              "indexed": false
+            },
+            "nature": {
+              "existence": false,
+              "type": "STRING",
+              "array": false,
+              "indexed": false
+            },
+            "asymmetric": {
+              "existence": false,
+              "type": "BOOLEAN",
+              "array": false,
+              "indexed": false
+            }
+          }
+        },
+        "LOYAL_TO": {
+          "type": "relationship",
+          "count": {
+            "low": 1,
+            "high": 0
+          },
+          "properties": {
+            "status": {
+              "existence": false,
+              "type": "STRING",
+              "array": false,
+              "indexed": false
+            }
+          }
+        },
+        "PlotThread": {
+          "count": {
+            "low": 2,
+            "high": 0
+          },
+          "relationships": {
+            "TIED_TO_THREAD": {
+              "count": {
+                "low": 1,
+                "high": 0
+              },
+              "properties": {},
+              "direction": "in",
+              "labels": [
+                "Scene"
+              ]
+            },
+            "INVOLVES": {
+              "count": {
+                "low": 0,
+                "high": 0
+              },
+              "properties": {},
+              "direction": "out",
+              "labels": [
+                "Location",
+                "Organization",
+                "HigherPower"
+              ]
+            }
+          },
+          "type": "node",
+          "properties": {
+            "title": {
+              "existence": false,
+              "type": "STRING",
+              "indexed": false,
+              "unique": false
+            },
+            "status": {
+              "existence": false,
+              "type": "STRING",
+              "indexed": false,
+              "unique": false
+            },
+            "id": {
+              "existence": false,
+              "type": "STRING",
+              "indexed": false,
+              "unique": false
+            }
+          },
+          "labels": []
+        },
+        "PART_OF": {
+          "type": "relationship",
+          "count": {
+            "low": 1,
+            "high": 0
+          },
+          "properties": {}
+        },
+        "Scene": {
+          "count": {
+            "low": 1,
+            "high": 0
+          },
+          "relationships": {
+            "TIED_TO_THREAD": {
+              "count": {
+                "low": 0,
+                "high": 0
+              },
+              "properties": {},
+              "direction": "out",
+              "labels": [
+                "PlotThread"
+              ]
+            },
+            "OCCURRED_AT": {
+              "count": {
+                "low": 0,
+                "high": 0
+              },
+              "properties": {},
+              "direction": "out",
+              "labels": [
+                "Location"
+              ]
+            },
+            "POV_CHARACTER": {
+              "count": {
+                "low": 0,
+                "high": 0
+              },
+              "properties": {},
+              "direction": "out",
+              "labels": [
+                "Character"
+              ]
+            },
+            "FEATURES": {
+              "count": {
+                "low": 0,
+                "high": 0
+              },
+              "properties": {},
+              "direction": "out",
+              "labels": [
+                "Character"
+              ]
+            }
+          },
+          "type": "node",
+          "properties": {
+            "chapter": {
+              "existence": false,
+              "type": "INTEGER",
+              "indexed": false,
+              "unique": false
+            },
+            "scene_number": {
+              "existence": false,
+              "type": "INTEGER",
+              "indexed": false,
+              "unique": false
+            },
+            "scene_id": {
+              "existence": false,
+              "type": "STRING",
+              "indexed": false,
+              "unique": false
+            },
+            "location": {
+              "existence": false,
+              "type": "STRING",
+              "indexed": false,
+              "unique": false
+            },
+            "id": {
+              "existence": false,
+              "type": "STRING",
+              "indexed": false,
+              "unique": false
+            },
+            "title": {
+              "existence": false,
+              "type": "STRING",
+              "indexed": false,
+              "unique": false
+            },
+            "status": {
+              "existence": false,
+              "type": "STRING",
+              "indexed": false,
+              "unique": false
+            }
+          },
+          "labels": []
+        },
+        "POV_CHARACTER": {
+          "type": "relationship",
+          "count": {
+            "low": 1,
+            "high": 0
+          },
+          "properties": {}
+        },
+        "OPERATES_IN": {
+          "type": "relationship",
+          "count": {
+            "low": 1,
+            "high": 0
+          },
+          "properties": {
+            "activity": {
+              "existence": false,
+              "type": "STRING",
+              "array": false,
+              "indexed": false
+            }
+          }
+        },
+        "FEATURES": {
+          "type": "relationship",
+          "count": {
+            "low": 3,
+            "high": 0
+          },
+          "properties": {}
+        },
+        "INVOLVES": {
+          "type": "relationship",
+          "count": {
+            "low": 7,
+            "high": 0
+          },
+          "properties": {}
+        },
+        "RIVAL_OF": {
+          "type": "relationship",
+          "count": {
+            "low": 3,
+            "high": 0
+          },
+          "properties": {
+            "theater": {
+              "existence": false,
+              "type": "STRING",
+              "array": false,
+              "indexed": false
+            }
+          }
+        },
+        "EXPANDS_INTO": {
+          "type": "relationship",
+          "count": {
+            "low": 1,
+            "high": 0
+          },
+          "properties": {
+            "former_ruler": {
+              "existence": false,
+              "type": "STRING",
+              "array": false,
+              "indexed": false
+            }
+          }
+        },
+        "HigherPower": {
+          "count": {
+            "low": 3,
+            "high": 0
+          },
+          "relationships": {
+            "FORMERLY_RULED": {
+              "count": {
+                "low": 0,
+                "high": 0
+              },
+              "properties": {},
+              "direction": "out",
+              "labels": [
+                "Location"
+              ]
+            },
+            "INFLUENCED_BY": {
+              "count": {
+                "low": 1,
+                "high": 0
+              },
+              "properties": {
+                "principle": {
+                  "existence": false,
+                  "type": "STRING",
+                  "array": false,
+                  "indexed": false
+                }
+              },
+              "direction": "in",
+              "labels": [
+                "Organization"
+              ]
+            },
+            "RIVAL_OF": {
+              "count": {
+                "low": 0,
+                "high": 0
+              },
+              "properties": {
+                "theater": {
+                  "existence": false,
+                  "type": "STRING",
+                  "array": false,
+                  "indexed": false
+                }
+              },
+              "direction": "out",
+              "labels": [
+                "HigherPower"
+              ]
+            },
+            "EXPANDS_INTO": {
+              "count": {
+                "low": 0,
+                "high": 0
+              },
+              "properties": {
+                "former_ruler": {
+                  "existence": false,
+                  "type": "STRING",
+                  "array": false,
+                  "indexed": false
+                }
+              },
+              "direction": "out",
+              "labels": [
+                "Location"
+              ]
+            },
+            "LOYAL_TO": {
+              "count": {
+                "low": 1,
+                "high": 0
+              },
+              "properties": {
+                "status": {
+                  "existence": false,
+                  "type": "STRING",
+                  "array": false,
+                  "indexed": false
+                }
+              },
+              "direction": "in",
+              "labels": [
+                "Organization"
+              ]
+            },
+            "INVOLVES": {
+              "count": {
+                "low": 7,
+                "high": 0
+              },
+              "properties": {},
+              "direction": "in",
+              "labels": [
+                "PlotThread"
+              ]
+            }
+          },
+          "type": "node",
+          "properties": {
+            "name": {
+              "existence": false,
+              "type": "STRING",
+              "indexed": false,
+              "unique": false
+            },
+            "principle": {
+              "existence": false,
+              "type": "STRING",
+              "indexed": false,
+              "unique": false
+            },
+            "id": {
+              "existence": false,
+              "type": "STRING",
+              "indexed": false,
+              "unique": false
+            },
+            "kind": {
+              "existence": false,
+              "type": "STRING",
+              "indexed": false,
+              "unique": false
+            },
+            "status": {
+              "existence": false,
+              "type": "STRING",
+              "indexed": false,
+              "unique": false
+            }
+          },
+          "labels": []
+        },
+        "TIED_TO_THREAD": {
+          "type": "relationship",
+          "count": {
+            "low": 1,
+            "high": 0
+          },
+          "properties": {}
+        },
+        "GUARDS": {
+          "type": "relationship",
+          "count": {
+            "low": 1,
+            "high": 0
+          },
+          "properties": {
+            "state": {
+              "existence": false,
+              "type": "STRING",
+              "array": false,
+              "indexed": false
+            }
+          }
+        },
+        "OCCURRED_AT": {
+          "type": "relationship",
+          "count": {
+            "low": 1,
+            "high": 0
+          },
+          "properties": {}
+        },
+        "Location": {
+          "count": {
+            "low": 2,
+            "high": 0
+          },
+          "relationships": {
+            "FORMERLY_RULED": {
+              "count": {
+                "low": 1,
+                "high": 0
+              },
+              "properties": {},
+              "direction": "in",
+              "labels": [
+                "HigherPower"
+              ]
+            },
+            "EXPANDS_INTO": {
+              "count": {
+                "low": 1,
+                "high": 0
+              },
+              "properties": {
+                "former_ruler": {
+                  "existence": false,
+                  "type": "STRING",
+                  "array": false,
+                  "indexed": false
+                }
+              },
+              "direction": "in",
+              "labels": [
+                "HigherPower"
+              ]
+            },
+            "GUARDS": {
+              "count": {
+                "low": 1,
+                "high": 0
+              },
+              "properties": {
+                "state": {
+                  "existence": false,
+                  "type": "STRING",
+                  "array": false,
+                  "indexed": false
+                }
+              },
+              "direction": "in",
+              "labels": [
+                "Organization"
+              ]
+            },
+            "PART_OF": {
+              "count": {
+                "low": 0,
+                "high": 0
+              },
+              "properties": {},
+              "direction": "out",
+              "labels": [
+                "Location"
+              ]
+            },
+            "OCCURRED_AT": {
+              "count": {
+                "low": 1,
+                "high": 0
+              },
+              "properties": {},
+              "direction": "in",
+              "labels": [
+                "Scene"
+              ]
+            },
+            "OPERATES_IN": {
+              "count": {
+                "low": 1,
+                "high": 0
+              },
+              "properties": {
+                "activity": {
+                  "existence": false,
+                  "type": "STRING",
+                  "array": false,
+                  "indexed": false
+                }
+              },
+              "direction": "in",
+              "labels": [
+                "Organization"
+              ]
+            },
+            "INVOLVES": {
+              "count": {
+                "low": 7,
+                "high": 0
+              },
+              "properties": {},
+              "direction": "in",
+              "labels": [
+                "PlotThread"
+              ]
+            }
+          },
+          "type": "node",
+          "properties": {
+            "name": {
+              "existence": false,
+              "type": "STRING",
+              "indexed": false,
+              "unique": false
+            },
+            "id": {
+              "existence": false,
+              "type": "STRING",
+              "indexed": false,
+              "unique": false
+            },
+            "kind": {
+              "existence": false,
+              "type": "STRING",
+              "indexed": false,
+              "unique": false
+            },
+            "status": {
+              "existence": false,
+              "type": "STRING",
+              "indexed": false,
+              "unique": false
+            }
+          },
+          "labels": []
+        }
+      }
+    ],
+    "_fieldLookup": {
+      "value": 0
+    }
+  }
+]

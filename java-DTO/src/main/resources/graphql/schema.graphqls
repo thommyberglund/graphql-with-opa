@@ -1,0 +1,93 @@
+type Character {
+    id: String
+    name: String
+    occupation: String
+    pov_eligible: Boolean
+    role: String
+    status: String
+    allowedRoles: [String!]
+    scenes: [Scene!]
+    povCharacterScenes: [Scene!]
+    characters: [Character!]
+}
+
+type HigherPower {
+    id: String
+    kind: String
+    name: String
+    principle: String
+    status: String
+    allowedRoles: [String!]
+    locations: [Location!]
+    formerlyRuledLocations: [Location!]
+    organizations: [Organization!]
+    plotthreads: [PlotThread!]
+    loyalToOrganizations: [Organization!]
+    higherpowers: [HigherPower!]
+}
+
+type Location {
+    id: String
+    kind: String
+    name: String
+    status: String
+    allowedRoles: [String!]
+    higherpowers: [HigherPower!]
+    formerlyRuledHigherPowers: [HigherPower!]
+    organizations: [Organization!]
+    plotthreads: [PlotThread!]
+    scenes: [Scene!]
+    operatesInOrganizations: [Organization!]
+    locations: [Location!]
+}
+
+type Organization {
+    activity: String
+    id: String
+    kind: String
+    name: String
+    status: String
+    allowedRoles: [String!]
+    locations: [Location!]
+    higherpowers: [HigherPower!]
+    plotthreads: [PlotThread!]
+    loyalToHigherPowers: [HigherPower!]
+    operatesInLocations: [Location!]
+    rivalOfHigherPowers: [HigherPower!]
+    organizations: [Organization!]
+}
+
+type PlotThread {
+    id: String
+    status: String
+    title: String
+    allowedRoles: [String!]
+    higherpowers: [HigherPower!]
+    locations: [Location!]
+    organizations: [Organization!]
+    scenes: [Scene!]
+}
+
+type Scene {
+    chapter: Int
+    id: String
+    location: String
+    scene_id: String
+    scene_number: Int
+    status: String
+    title: String
+    allowedRoles: [String!]
+    characters: [Character!]
+    locations: [Location!]
+    povCharacterCharacters: [Character!]
+    plotthreads: [PlotThread!]
+}
+
+type Query {
+    characters: [Character!]!
+    higherpowers: [HigherPower!]!
+    locations: [Location!]!
+    organizations: [Organization!]!
+    plotthreads: [PlotThread!]!
+    scenes: [Scene!]!
+}

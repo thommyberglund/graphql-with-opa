@@ -1,0 +1,21 @@
+# Python-generated files
+__pycache__/
+*.py[oc]
+build/
+dist/
+wheels/
+*.egg-info
+
+# Virtual environments
+.venv/
+
+# Java / Maven / Quarkus
+target/
+.mvn/timing.properties
+*.class
+*.jar
+*.war
+*.ear
+
+# Local environment secrets
+.env
