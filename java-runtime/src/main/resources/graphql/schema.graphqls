@@ -6,9 +6,36 @@ type Character {
     role: String
     status: String
     allowedRoles: [String!]
-    scenes: [Scene!]
-    povCharacterScenes: [Scene!]
-    characters: [Character!]
+    scenes: [Scene!] @cypher(statement: """
+        MATCH (this)<-[:FEATURES]-(n:Scene)
+        WHERE NOT __authEnabled__
+           OR (
+                (n.allowedRoles IS NULL OR any(r IN n.allowedRoles WHERE r IN __authRoles__))
+                AND (__allowAllStatuses__ OR n.status IS NULL OR NOT toLower(n.status) IN __deniedStatuses__)
+                AND (NOT __requireOwnerMatch__ OR n.ownerId IS NULL OR n.ownerId = __authUser__)
+           )
+        RETURN DISTINCT n
+    """)
+    povCharacterScenes: [Scene!] @cypher(statement: """
+        MATCH (this)<-[:POV_CHARACTER]-(n:Scene)
+        WHERE NOT __authEnabled__
+           OR (
+                (n.allowedRoles IS NULL OR any(r IN n.allowedRoles WHERE r IN __authRoles__))
+                AND (__allowAllStatuses__ OR n.status IS NULL OR NOT toLower(n.status) IN __deniedStatuses__)
+                AND (NOT __requireOwnerMatch__ OR n.ownerId IS NULL OR n.ownerId = __authUser__)
+           )
+        RETURN DISTINCT n
+    """)
+    characters: [Character!] @cypher(statement: """
+        MATCH (this)-[:RELATION]->(n:Character)
+        WHERE NOT __authEnabled__
+           OR (
+                (n.allowedRoles IS NULL OR any(r IN n.allowedRoles WHERE r IN __authRoles__))
+                AND (__allowAllStatuses__ OR n.status IS NULL OR NOT toLower(n.status) IN __deniedStatuses__)
+                AND (NOT __requireOwnerMatch__ OR n.ownerId IS NULL OR n.ownerId = __authUser__)
+           )
+        RETURN DISTINCT n
+    """)
 }
 
 type HigherPower {
@@ -18,12 +45,66 @@ type HigherPower {
     principle: String
     status: String
     allowedRoles: [String!]
-    locations: [Location!]
-    formerlyRuledLocations: [Location!]
-    organizations: [Organization!]
-    plotthreads: [PlotThread!]
-    loyalToOrganizations: [Organization!]
-    higherpowers: [HigherPower!]
+    locations: [Location!] @cypher(statement: """
+        MATCH (this)-[:EXPANDS_INTO]->(n:Location)
+        WHERE NOT __authEnabled__
+           OR (
+                (n.allowedRoles IS NULL OR any(r IN n.allowedRoles WHERE r IN __authRoles__))
+                AND (__allowAllStatuses__ OR n.status IS NULL OR NOT toLower(n.status) IN __deniedStatuses__)
+                AND (NOT __requireOwnerMatch__ OR n.ownerId IS NULL OR n.ownerId = __authUser__)
+           )
+        RETURN DISTINCT n
+    """)
+    formerlyRuledLocations: [Location!] @cypher(statement: """
+        MATCH (this)-[:FORMERLY_RULED]->(n:Location)
+        WHERE NOT __authEnabled__
+           OR (
+                (n.allowedRoles IS NULL OR any(r IN n.allowedRoles WHERE r IN __authRoles__))
+                AND (__allowAllStatuses__ OR n.status IS NULL OR NOT toLower(n.status) IN __deniedStatuses__)
+                AND (NOT __requireOwnerMatch__ OR n.ownerId IS NULL OR n.ownerId = __authUser__)
+           )
+        RETURN DISTINCT n
+    """)
+    organizations: [Organization!] @cypher(statement: """
+        MATCH (this)<-[:INFLUENCED_BY]-(n:Organization)
+        WHERE NOT __authEnabled__
+           OR (
+                (n.allowedRoles IS NULL OR any(r IN n.allowedRoles WHERE r IN __authRoles__))
+                AND (__allowAllStatuses__ OR n.status IS NULL OR NOT toLower(n.status) IN __deniedStatuses__)
+                AND (NOT __requireOwnerMatch__ OR n.ownerId IS NULL OR n.ownerId = __authUser__)
+           )
+        RETURN DISTINCT n
+    """)
+    plotthreads: [PlotThread!] @cypher(statement: """
+        MATCH (this)<-[:INVOLVES]-(n:PlotThread)
+        WHERE NOT __authEnabled__
+           OR (
+                (n.allowedRoles IS NULL OR any(r IN n.allowedRoles WHERE r IN __authRoles__))
+                AND (__allowAllStatuses__ OR n.status IS NULL OR NOT toLower(n.status) IN __deniedStatuses__)
+                AND (NOT __requireOwnerMatch__ OR n.ownerId IS NULL OR n.ownerId = __authUser__)
+           )
+        RETURN DISTINCT n
+    """)
+    loyalToOrganizations: [Organization!] @cypher(statement: """
+        MATCH (this)<-[:LOYAL_TO]-(n:Organization)
+        WHERE NOT __authEnabled__
+           OR (
+                (n.allowedRoles IS NULL OR any(r IN n.allowedRoles WHERE r IN __authRoles__))
+                AND (__allowAllStatuses__ OR n.status IS NULL OR NOT toLower(n.status) IN __deniedStatuses__)
+                AND (NOT __requireOwnerMatch__ OR n.ownerId IS NULL OR n.ownerId = __authUser__)
+           )
+        RETURN DISTINCT n
+    """)
+    higherpowers: [HigherPower!] @cypher(statement: """
+        MATCH (this)-[:RIVAL_OF]->(n:HigherPower)
+        WHERE NOT __authEnabled__
+           OR (
+                (n.allowedRoles IS NULL OR any(r IN n.allowedRoles WHERE r IN __authRoles__))
+                AND (__allowAllStatuses__ OR n.status IS NULL OR NOT toLower(n.status) IN __deniedStatuses__)
+                AND (NOT __requireOwnerMatch__ OR n.ownerId IS NULL OR n.ownerId = __authUser__)
+           )
+        RETURN DISTINCT n
+    """)
 }
 
 type Location {
@@ -32,13 +113,76 @@ type Location {
     name: String
     status: String
     allowedRoles: [String!]
-    higherpowers: [HigherPower!]
-    formerlyRuledHigherPowers: [HigherPower!]
-    organizations: [Organization!]
-    plotthreads: [PlotThread!]
-    scenes: [Scene!]
-    operatesInOrganizations: [Organization!]
-    locations: [Location!]
+    higherpowers: [HigherPower!] @cypher(statement: """
+        MATCH (this)<-[:EXPANDS_INTO]-(n:HigherPower)
+        WHERE NOT __authEnabled__
+           OR (
+                (n.allowedRoles IS NULL OR any(r IN n.allowedRoles WHERE r IN __authRoles__))
+                AND (__allowAllStatuses__ OR n.status IS NULL OR NOT toLower(n.status) IN __deniedStatuses__)
+                AND (NOT __requireOwnerMatch__ OR n.ownerId IS NULL OR n.ownerId = __authUser__)
+           )
+        RETURN DISTINCT n
+    """)
+    formerlyRuledHigherPowers: [HigherPower!] @cypher(statement: """
+        MATCH (this)<-[:FORMERLY_RULED]-(n:HigherPower)
+        WHERE NOT __authEnabled__
+           OR (
+                (n.allowedRoles IS NULL OR any(r IN n.allowedRoles WHERE r IN __authRoles__))
+                AND (__allowAllStatuses__ OR n.status IS NULL OR NOT toLower(n.status) IN __deniedStatuses__)
+                AND (NOT __requireOwnerMatch__ OR n.ownerId IS NULL OR n.ownerId = __authUser__)
+           )
+        RETURN DISTINCT n
+    """)
+    organizations: [Organization!] @cypher(statement: """
+        MATCH (this)<-[:GUARDS]-(n:Organization)
+        WHERE NOT __authEnabled__
+           OR (
+                (n.allowedRoles IS NULL OR any(r IN n.allowedRoles WHERE r IN __authRoles__))
+                AND (__allowAllStatuses__ OR n.status IS NULL OR NOT toLower(n.status) IN __deniedStatuses__)
+                AND (NOT __requireOwnerMatch__ OR n.ownerId IS NULL OR n.ownerId = __authUser__)
+           )
+        RETURN DISTINCT n
+    """)
+    plotthreads: [PlotThread!] @cypher(statement: """
+        MATCH (this)<-[:INVOLVES]-(n:PlotThread)
+        WHERE NOT __authEnabled__
+           OR (
+                (n.allowedRoles IS NULL OR any(r IN n.allowedRoles WHERE r IN __authRoles__))
+                AND (__allowAllStatuses__ OR n.status IS NULL OR NOT toLower(n.status) IN __deniedStatuses__)
+                AND (NOT __requireOwnerMatch__ OR n.ownerId IS NULL OR n.ownerId = __authUser__)
+           )
+        RETURN DISTINCT n
+    """)
+    scenes: [Scene!] @cypher(statement: """
+        MATCH (this)<-[:OCCURRED_AT]-(n:Scene)
+        WHERE NOT __authEnabled__
+           OR (
+                (n.allowedRoles IS NULL OR any(r IN n.allowedRoles WHERE r IN __authRoles__))
+                AND (__allowAllStatuses__ OR n.status IS NULL OR NOT toLower(n.status) IN __deniedStatuses__)
+                AND (NOT __requireOwnerMatch__ OR n.ownerId IS NULL OR n.ownerId = __authUser__)
+           )
+        RETURN DISTINCT n
+    """)
+    operatesInOrganizations: [Organization!] @cypher(statement: """
+        MATCH (this)<-[:OPERATES_IN]-(n:Organization)
+        WHERE NOT __authEnabled__
+           OR (
+                (n.allowedRoles IS NULL OR any(r IN n.allowedRoles WHERE r IN __authRoles__))
+                AND (__allowAllStatuses__ OR n.status IS NULL OR NOT toLower(n.status) IN __deniedStatuses__)
+                AND (NOT __requireOwnerMatch__ OR n.ownerId IS NULL OR n.ownerId = __authUser__)
+           )
+        RETURN DISTINCT n
+    """)
+    locations: [Location!] @cypher(statement: """
+        MATCH (this)-[:PART_OF]->(n:Location)
+        WHERE NOT __authEnabled__
+           OR (
+                (n.allowedRoles IS NULL OR any(r IN n.allowedRoles WHERE r IN __authRoles__))
+                AND (__allowAllStatuses__ OR n.status IS NULL OR NOT toLower(n.status) IN __deniedStatuses__)
+                AND (NOT __requireOwnerMatch__ OR n.ownerId IS NULL OR n.ownerId = __authUser__)
+           )
+        RETURN DISTINCT n
+    """)
 }
 
 type Organization {
@@ -48,13 +192,76 @@ type Organization {
     name: String
     status: String
     allowedRoles: [String!]
-    locations: [Location!]
-    higherpowers: [HigherPower!]
-    plotthreads: [PlotThread!]
-    loyalToHigherPowers: [HigherPower!]
-    operatesInLocations: [Location!]
-    rivalOfHigherPowers: [HigherPower!]
-    organizations: [Organization!]
+    locations: [Location!] @cypher(statement: """
+        MATCH (this)-[:GUARDS]->(n:Location)
+        WHERE NOT __authEnabled__
+           OR (
+                (n.allowedRoles IS NULL OR any(r IN n.allowedRoles WHERE r IN __authRoles__))
+                AND (__allowAllStatuses__ OR n.status IS NULL OR NOT toLower(n.status) IN __deniedStatuses__)
+                AND (NOT __requireOwnerMatch__ OR n.ownerId IS NULL OR n.ownerId = __authUser__)
+           )
+        RETURN DISTINCT n
+    """)
+    higherpowers: [HigherPower!] @cypher(statement: """
+        MATCH (this)-[:INFLUENCED_BY]->(n:HigherPower)
+        WHERE NOT __authEnabled__
+           OR (
+                (n.allowedRoles IS NULL OR any(r IN n.allowedRoles WHERE r IN __authRoles__))
+                AND (__allowAllStatuses__ OR n.status IS NULL OR NOT toLower(n.status) IN __deniedStatuses__)
+                AND (NOT __requireOwnerMatch__ OR n.ownerId IS NULL OR n.ownerId = __authUser__)
+           )
+        RETURN DISTINCT n
+    """)
+    plotthreads: [PlotThread!] @cypher(statement: """
+        MATCH (this)<-[:INVOLVES]-(n:PlotThread)
+        WHERE NOT __authEnabled__
+           OR (
+                (n.allowedRoles IS NULL OR any(r IN n.allowedRoles WHERE r IN __authRoles__))
+                AND (__allowAllStatuses__ OR n.status IS NULL OR NOT toLower(n.status) IN __deniedStatuses__)
+                AND (NOT __requireOwnerMatch__ OR n.ownerId IS NULL OR n.ownerId = __authUser__)
+           )
+        RETURN DISTINCT n
+    """)
+    loyalToHigherPowers: [HigherPower!] @cypher(statement: """
+        MATCH (this)-[:LOYAL_TO]->(n:HigherPower)
+        WHERE NOT __authEnabled__
+           OR (
+                (n.allowedRoles IS NULL OR any(r IN n.allowedRoles WHERE r IN __authRoles__))
+                AND (__allowAllStatuses__ OR n.status IS NULL OR NOT toLower(n.status) IN __deniedStatuses__)
+                AND (NOT __requireOwnerMatch__ OR n.ownerId IS NULL OR n.ownerId = __authUser__)
+           )
+        RETURN DISTINCT n
+    """)
+    operatesInLocations: [Location!] @cypher(statement: """
+        MATCH (this)-[:OPERATES_IN]->(n:Location)
+        WHERE NOT __authEnabled__
+           OR (
+                (n.allowedRoles IS NULL OR any(r IN n.allowedRoles WHERE r IN __authRoles__))
+                AND (__allowAllStatuses__ OR n.status IS NULL OR NOT toLower(n.status) IN __deniedStatuses__)
+                AND (NOT __requireOwnerMatch__ OR n.ownerId IS NULL OR n.ownerId = __authUser__)
+           )
+        RETURN DISTINCT n
+    """)
+    rivalOfHigherPowers: [HigherPower!] @cypher(statement: """
+        MATCH (this)-[:RIVAL_OF]->(n:HigherPower)
+        WHERE NOT __authEnabled__
+           OR (
+                (n.allowedRoles IS NULL OR any(r IN n.allowedRoles WHERE r IN __authRoles__))
+                AND (__allowAllStatuses__ OR n.status IS NULL OR NOT toLower(n.status) IN __deniedStatuses__)
+                AND (NOT __requireOwnerMatch__ OR n.ownerId IS NULL OR n.ownerId = __authUser__)
+           )
+        RETURN DISTINCT n
+    """)
+    organizations: [Organization!] @cypher(statement: """
+        MATCH (this)-[:RIVAL_OF]->(n:Organization)
+        WHERE NOT __authEnabled__
+           OR (
+                (n.allowedRoles IS NULL OR any(r IN n.allowedRoles WHERE r IN __authRoles__))
+                AND (__allowAllStatuses__ OR n.status IS NULL OR NOT toLower(n.status) IN __deniedStatuses__)
+                AND (NOT __requireOwnerMatch__ OR n.ownerId IS NULL OR n.ownerId = __authUser__)
+           )
+        RETURN DISTINCT n
+    """)
 }
 
 type PlotThread {
@@ -62,10 +269,46 @@ type PlotThread {
     status: String
     title: String
     allowedRoles: [String!]
-    higherpowers: [HigherPower!]
-    locations: [Location!]
-    organizations: [Organization!]
-    scenes: [Scene!]
+    higherpowers: [HigherPower!] @cypher(statement: """
+        MATCH (this)-[:INVOLVES]->(n:HigherPower)
+        WHERE NOT __authEnabled__
+           OR (
+                (n.allowedRoles IS NULL OR any(r IN n.allowedRoles WHERE r IN __authRoles__))
+                AND (__allowAllStatuses__ OR n.status IS NULL OR NOT toLower(n.status) IN __deniedStatuses__)
+                AND (NOT __requireOwnerMatch__ OR n.ownerId IS NULL OR n.ownerId = __authUser__)
+           )
+        RETURN DISTINCT n
+    """)
+    locations: [Location!] @cypher(statement: """
+        MATCH (this)-[:INVOLVES]->(n:Location)
+        WHERE NOT __authEnabled__
+           OR (
+                (n.allowedRoles IS NULL OR any(r IN n.allowedRoles WHERE r IN __authRoles__))
+                AND (__allowAllStatuses__ OR n.status IS NULL OR NOT toLower(n.status) IN __deniedStatuses__)
+                AND (NOT __requireOwnerMatch__ OR n.ownerId IS NULL OR n.ownerId = __authUser__)
+           )
+        RETURN DISTINCT n
+    """)
+    organizations: [Organization!] @cypher(statement: """
+        MATCH (this)-[:INVOLVES]->(n:Organization)
+        WHERE NOT __authEnabled__
+           OR (
+                (n.allowedRoles IS NULL OR any(r IN n.allowedRoles WHERE r IN __authRoles__))
+                AND (__allowAllStatuses__ OR n.status IS NULL OR NOT toLower(n.status) IN __deniedStatuses__)
+                AND (NOT __requireOwnerMatch__ OR n.ownerId IS NULL OR n.ownerId = __authUser__)
+           )
+        RETURN DISTINCT n
+    """)
+    scenes: [Scene!] @cypher(statement: """
+        MATCH (this)<-[:TIED_TO_THREAD]-(n:Scene)
+        WHERE NOT __authEnabled__
+           OR (
+                (n.allowedRoles IS NULL OR any(r IN n.allowedRoles WHERE r IN __authRoles__))
+                AND (__allowAllStatuses__ OR n.status IS NULL OR NOT toLower(n.status) IN __deniedStatuses__)
+                AND (NOT __requireOwnerMatch__ OR n.ownerId IS NULL OR n.ownerId = __authUser__)
+           )
+        RETURN DISTINCT n
+    """)
 }
 
 type Scene {
@@ -77,10 +320,46 @@ type Scene {
     status: String
     title: String
     allowedRoles: [String!]
-    characters: [Character!]
-    locations: [Location!]
-    povCharacterCharacters: [Character!]
-    plotthreads: [PlotThread!]
+    characters: [Character!] @cypher(statement: """
+        MATCH (this)-[:FEATURES]->(n:Character)
+        WHERE NOT __authEnabled__
+           OR (
+                (n.allowedRoles IS NULL OR any(r IN n.allowedRoles WHERE r IN __authRoles__))
+                AND (__allowAllStatuses__ OR n.status IS NULL OR NOT toLower(n.status) IN __deniedStatuses__)
+                AND (NOT __requireOwnerMatch__ OR n.ownerId IS NULL OR n.ownerId = __authUser__)
+           )
+        RETURN DISTINCT n
+    """)
+    locations: [Location!] @cypher(statement: """
+        MATCH (this)-[:OCCURRED_AT]->(n:Location)
+        WHERE NOT __authEnabled__
+           OR (
+                (n.allowedRoles IS NULL OR any(r IN n.allowedRoles WHERE r IN __authRoles__))
+                AND (__allowAllStatuses__ OR n.status IS NULL OR NOT toLower(n.status) IN __deniedStatuses__)
+                AND (NOT __requireOwnerMatch__ OR n.ownerId IS NULL OR n.ownerId = __authUser__)
+           )
+        RETURN DISTINCT n
+    """)
+    povCharacterCharacters: [Character!] @cypher(statement: """
+        MATCH (this)-[:POV_CHARACTER]->(n:Character)
+        WHERE NOT __authEnabled__
+           OR (
+                (n.allowedRoles IS NULL OR any(r IN n.allowedRoles WHERE r IN __authRoles__))
+                AND (__allowAllStatuses__ OR n.status IS NULL OR NOT toLower(n.status) IN __deniedStatuses__)
+                AND (NOT __requireOwnerMatch__ OR n.ownerId IS NULL OR n.ownerId = __authUser__)
+           )
+        RETURN DISTINCT n
+    """)
+    plotthreads: [PlotThread!] @cypher(statement: """
+        MATCH (this)-[:TIED_TO_THREAD]->(n:PlotThread)
+        WHERE NOT __authEnabled__
+           OR (
+                (n.allowedRoles IS NULL OR any(r IN n.allowedRoles WHERE r IN __authRoles__))
+                AND (__allowAllStatuses__ OR n.status IS NULL OR NOT toLower(n.status) IN __deniedStatuses__)
+                AND (NOT __requireOwnerMatch__ OR n.ownerId IS NULL OR n.ownerId = __authUser__)
+           )
+        RETURN DISTINCT n
+    """)
 }
 
 type Query {

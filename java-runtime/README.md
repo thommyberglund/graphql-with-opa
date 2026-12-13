@@ -1,22 +1,24 @@
 # java-runtime (Runtime-genererat GraphQL-schema med `neo4j-graphql-java`)
 
-Den här varianten bygger GraphQL-schemat i runtime med `quarkus-vertx-graphql` och `neo4j-graphql-java` utifrån `src/main/resources/graphql/schema.graphqls`.
+Den här varianten bygger GraphQL-schemat i runtime med `quarkus-vertx-graphql` och `neo4j-graphql-java` utifrån `src/main/resources/graphql/schema.graphqls` (som genereras från `schema.json` via `../python/apoc_to_graphqls.py --java-runtime-dir java-runtime`).
 
-## Inget N+1-problem
-
-Lösningen har **inte** N+1-problem mot varken Neo4j eller OPA:
+## Inget N+1-problem och nästlad auktorisering
 
 - **1 Cypher-fråga mot Neo4j**: `neo4j-graphql-java` översätter hela GraphQL-trädet (inklusive nästlade relationer) till en enda Cypher-query med sub-projektioner.
-- **1 OPA-anrop per rotfält**: `DataFetchingInterceptor` i `src/main/java/eu/frosteby/graphql/GraphQLRouter.java` körs bara på rotfältet (t.ex. `characters`), inte per nästlad nod.
+- **Nästlad `WHERE`-pushdown i Cypher**: Både rotfälten i `type Query` och alla relationsfält i `src/main/resources/graphql/schema.graphqls` har `@cypher`-satser med `WHERE`-filter på `allowedRoles`, `status` och `ownerId`. Filtreringen sker i Neo4j även om klienten utelämnar dessa fält i sin GraphQL-fråga.
+- **OPA-kontroll på nästlade typer**: `DataFetchingInterceptor` i `src/main/java/eu/frosteby/graphql/GraphQLRouter.java` inspekterar hela `env.getSelectionSet().getFields("**")` och auktoriserar varje unik traverserad objekttyp/fält mot OPA (eller `TYPE_ROLES`) innan Cypher körs mot Neo4j.
 
-## Säkerhetskompromisser på nästlade relationer
+## Regenerera schema från `schema.json`
 
-Det man vinner i färre anrop tappar man i kontroll på nästlad auktorisering:
+```bash
+python3 python/apoc_to_graphqls.py java-DTO/schema.json --java-runtime-dir java-runtime
+```
 
-1. **Ingen `WHERE`-pushdown på nästlade noder**: `@cypher`-satserna i `src/main/resources/graphql/schema.graphqls` filtrerar bara rotnoden `n`. Nästlade relationer hämtas ofiltrerade från Neo4j och filtreras i efterhand i Java via `filterNestedRecords` i `GraphQLRouter.java`.
-2. **Känslig för vilka fält klienten väljer**: Om en klient t.ex. frågar `{ characters { name scenes { title } } }` utan att ta med `status`, `allowedRoles` och `ownerId` på `scenes`, finns de nycklarna inte i svars-mappen från Neo4j — då kan `filterNestedRecords` inte filtrera bort `draft`-/begränsade scener.
-3. **OPA tillfrågas inte för nästlade typer**: OPA ser bara rotfältet och rotnodens typ (t.ex. `Character`), inte att klienten traverserar vidare till en skyddad nästlad typ (t.ex. `HigherPower`).
+## Kvarvarande begränsningar
+
+1. **Delade filterparametrar per fråga**: Alla nivåer i den genererade Cypher-frågan delar samma sammanslagna `$deniedStatuses` / `$allowAllStatuses` / `$requireOwnerMatch`-parametrar (den striktaste kombinationen av rot- och nästlade OPA-beslut).
+2. **Föråldrat bibliotek**: `neo4j-graphql-java` underhålls inte längre aktivt, till skillnad från Quarkus SmallRye GraphQL i `../java-DTO/`.
 
 ## Alternativ: `../java-DTO/` (SmallRye GraphQL)
 
-I `../java-DTO/` körs auktorisering och Cypher `WHERE`-pushdown på varje nivå via genererade, batchade `@Source List<T>`-resolvers (`UNWIND $sourceIds`) tillsammans med `@RequestScoped`-cachning av `OpaDecision` (`OpaDecisionCache`) och generisk `ObjectMapper`-mappning — vilket löser bristerna ovan utan N+1-problem eller manuell mappning.
+I `../java-DTO/` körs auktorisering och Cypher `WHERE`-pushdown på varje nivå via genererade, batchade `@Source List<T>`-resolvers (`UNWIND $sourceIds`) tillsammans med `@RequestScoped`-cachning av `OpaDecision` (`OpaDecisionCache`) och generisk `ObjectMapper`-mappning — med byggtidsvalidering och en aktiv Quarkus/SmallRye-stack.

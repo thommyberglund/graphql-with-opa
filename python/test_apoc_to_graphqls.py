@@ -5,6 +5,7 @@ from pathlib import Path
 from apoc_to_graphqls import (
     convert_apoc_to_sdl,
     generate_fields_with_resolvers,
+    generate_runtime_sdl,
     generate_smallrye_resource,
     map_property_type,
     pluralize,
@@ -88,6 +89,16 @@ class ApocToGraphqlsTest(unittest.TestCase):
         self.assertIn("Character.scenes", fields)
         self.assertIn("HigherPower.formerlyRuledLocations", fields)
         self.assertIn("Scene.povCharacterCharacters", fields)
+
+    def test_generate_runtime_sdl_includes_nested_cypher_auth(self) -> None:
+        schema = unwrap_apoc_schema(json.loads(self._sample_schema_path().read_text(encoding="utf-8")))
+        sdl = generate_runtime_sdl(schema)
+
+        self.assertIn('scenes: [Scene!] @cypher(statement: """', sdl)
+        self.assertIn("MATCH (this)<-[:FEATURES]-(n:Scene)", sdl)
+        self.assertIn("MATCH (n:Character)", sdl)
+        self.assertIn("WHERE NOT __authEnabled__", sdl)
+        self.assertIn("allowedRoles: [String!]", sdl)
 
     def test_update_pom_fields_with_resolvers(self) -> None:
         pom = "<config>\n                            <fieldsWithResolvers>\n                                <param>Old.field</param>\n                            </fieldsWithResolvers>\n</config>"

@@ -1,16 +1,29 @@
 package eu.frosteby.graphql;
 
+import graphql.ExecutionResult;
+import graphql.GraphQL;
+import graphql.schema.GraphQLSchema;
 import io.quarkus.security.identity.SecurityIdentity;
 import io.quarkus.security.runtime.QuarkusSecurityIdentity;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.neo4j.graphql.Cypher;
+import org.neo4j.graphql.SchemaBuilder;
+import org.neo4j.graphql.SchemaConfig;
 
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicReference;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class GraphQLRouterTest {
@@ -112,5 +125,70 @@ class GraphQLRouterTest {
         List<?> nestedChars = (List<?>) returnedScene.get("characters");
         assertEquals(1, nestedChars.size());
         assertEquals("Public", ((Map<?, ?>) nestedChars.getFirst()).get("name"));
+    }
+
+    @Test
+    void nestedQueryPushesAuthWhereIntoNestedCypherAndChecksNestedTypes() throws IOException {
+        String sdl;
+        try (InputStream is = Objects.requireNonNull(getClass().getResourceAsStream("/graphql/schema.graphqls"))) {
+            sdl = new String(is.readAllBytes(), StandardCharsets.UTF_8);
+        }
+
+        List<String> evaluatedTargets = new ArrayList<>();
+        router.opaClient = new OpaClient() {
+            @Override
+            public boolean isEnabled() {
+                return true;
+            }
+
+            @Override
+            public OpaDecision evaluate(
+                    String user,
+                    List<String> roles,
+                    String operation,
+                    String field,
+                    String targetType,
+                    Map<String, Object> arguments
+            ) {
+                evaluatedTargets.add(field + ":" + targetType);
+                boolean allow = !"HigherPower".equals(targetType) || roles.contains("admin");
+                return new OpaDecision(allow, roles.contains("admin"), Set.of("draft"), false);
+            }
+        };
+
+        AtomicReference<String> generatedCypher = new AtomicReference<>();
+        GraphQLSchema schema = SchemaBuilder.buildSchema(sdl, new SchemaConfig(), (env, delegate) -> {
+            SecurityIdentity caller = env.getGraphQlContext().get(SecurityIdentity.class);
+            router.doKontrollAvRoller(env, caller, false);
+            Cypher cypher = delegate.get(env);
+            generatedCypher.set(router.bindAuthParams(cypher.getQuery()));
+            return List.of();
+        });
+        GraphQL graphQL = GraphQL.newGraphQL(schema).build();
+
+        // Reader denied when traversing into HigherPower
+        ExecutionResult readerResult = graphQL.execute(builder -> builder
+                .query("{ locations { name higherpowers { name } } }")
+                .graphQLContext(Map.of(SecurityIdentity.class, identity("alice", "reader")))
+        );
+        assertFalse(readerResult.getErrors().isEmpty());
+        assertTrue(readerResult.getErrors().getFirst().getMessage().contains("higherpowers"));
+        assertEquals(List.of("locations:Location", "higherpowers:HigherPower"), evaluatedTargets);
+
+        // Admin allowed and Cypher contains auth WHERE for both root Location and nested HigherPower
+        evaluatedTargets.clear();
+        ExecutionResult adminResult = graphQL.execute(builder -> builder
+                .query("{ locations { name higherpowers { name } } }")
+                .graphQLContext(Map.of(SecurityIdentity.class, identity("bob", "admin")))
+        );
+        assertTrue(adminResult.getErrors().isEmpty(), () -> "Unexpected errors: " + adminResult.getErrors());
+        assertEquals(List.of("locations:Location", "higherpowers:HigherPower"), evaluatedTargets);
+        assertNotNull(generatedCypher.get());
+        String cypher = generatedCypher.get();
+        assertTrue(cypher.contains("MATCH (n:Location)"), cypher);
+        assertTrue(cypher.contains("<-[:EXPANDS_INTO]-(n:HigherPower)"), cypher);
+        assertFalse(cypher.contains("__auth"), cypher);
+        int authWhereCount = cypher.split("\\$authEnabled", -1).length - 1;
+        assertEquals(2, authWhereCount, "Expected auth WHERE push-down on both root and nested relation:\n" + cypher);
     }
 }

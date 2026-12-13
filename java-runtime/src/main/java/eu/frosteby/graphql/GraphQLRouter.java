@@ -4,6 +4,7 @@ import graphql.GraphQL;
 import graphql.GraphQLException;
 import graphql.schema.DataFetcher;
 import graphql.schema.DataFetchingEnvironment;
+import graphql.schema.DataFetchingFieldSelectionSet;
 import graphql.schema.FieldCoordinates;
 import graphql.schema.GraphQLCodeRegistry;
 import graphql.schema.GraphQLFieldDefinition;
@@ -14,6 +15,7 @@ import graphql.schema.GraphQLType;
 import graphql.schema.GraphQLUnmodifiedType;
 import graphql.schema.GraphQLTypeUtil;
 import graphql.schema.PropertyDataFetcher;
+import graphql.schema.SelectedField;
 import io.quarkus.security.identity.SecurityIdentity;
 import io.quarkus.vertx.http.runtime.security.QuarkusHttpUser;
 import io.vertx.ext.web.Router;
@@ -36,6 +38,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -129,7 +132,7 @@ public class GraphQLRouter {
         );
     }
 
-    private OpaClient.OpaDecision doKontrollAvRoller(
+    OpaClient.OpaDecision doKontrollAvRoller(
             DataFetchingEnvironment env,
             SecurityIdentity caller,
             boolean isMutation
@@ -141,19 +144,58 @@ public class GraphQLRouter {
             throw new GraphQLException("Unauthorized: authentication is required.");
         }
 
-        String targetType = unwrapTypeName(env.getFieldType());
+        String operation = isMutation ? "mutation" : "query";
+        String rootField = env.getField().getName();
+        String rootTargetType = unwrapTypeName(env.getFieldType());
 
-        if (opaClient.isEnabled()) {
+        OpaClient.OpaDecision decision = authorizeTarget(
+                caller, operation, rootField, rootTargetType, env.getArguments(), isMutation
+        );
+
+        DataFetchingFieldSelectionSet selectionSet = env.getSelectionSet();
+        if (selectionSet != null) {
+            Set<String> checked = new HashSet<>();
+            checked.add(rootField + "|" + rootTargetType);
+
+            for (SelectedField selected : selectionSet.getFields("**")) {
+                GraphQLUnmodifiedType unwrapped = GraphQLTypeUtil.unwrapAll(selected.getType());
+                if (!(unwrapped instanceof GraphQLObjectType objType) || objType.getName().startsWith("__")) {
+                    continue;
+                }
+                String nestedField = selected.getName();
+                String nestedType = objType.getName();
+                if (!checked.add(nestedField + "|" + nestedType)) {
+                    continue;
+                }
+                OpaClient.OpaDecision nestedDecision = authorizeTarget(
+                        caller, "query", nestedField, nestedType, selected.getArguments(), false
+                );
+                decision = mergeDecisions(decision, nestedDecision);
+            }
+        }
+
+        return decision;
+    }
+
+    private OpaClient.OpaDecision authorizeTarget(
+            SecurityIdentity caller,
+            String operation,
+            String fieldName,
+            String targetType,
+            Map<String, Object> arguments,
+            boolean isMutation
+    ) {
+        if (opaClient != null && opaClient.isEnabled()) {
             OpaClient.OpaDecision decision = opaClient.evaluate(
                     caller.getPrincipal().getName(),
                     List.copyOf(caller.getRoles()),
-                    isMutation ? "mutation" : "query",
-                    env.getField().getName(),
+                    operation,
+                    fieldName,
                     targetType,
-                    env.getArguments()
+                    arguments
             );
             if (!decision.allow()) {
-                throw new GraphQLException("Forbidden: denied by OPA policy for '" + env.getField().getName() + "'");
+                throw new GraphQLException("Forbidden: denied by OPA policy for '" + fieldName + "'");
             }
             return decision;
         }
@@ -167,6 +209,20 @@ public class GraphQLRouter {
             throw new GraphQLException("Forbidden: access to type '" + targetType + "' requires one of roles " + requiredTypeRoles);
         }
         return new OpaClient.OpaDecision(true, caller.hasRole("admin"), RESTRICTED_STATUSES, true);
+    }
+
+    private OpaClient.OpaDecision mergeDecisions(
+            OpaClient.OpaDecision base,
+            OpaClient.OpaDecision nested
+    ) {
+        Set<String> mergedDenied = new HashSet<>(base.deniedStatuses());
+        mergedDenied.addAll(nested.deniedStatuses());
+        return new OpaClient.OpaDecision(
+                base.allow() && nested.allow(),
+                base.allowAllStatuses() && nested.allowAllStatuses(),
+                Set.copyOf(mergedDenied),
+                base.requireOwnerMatch() || nested.requireOwnerMatch()
+        );
     }
 
     String bindAuthParams(String query) {

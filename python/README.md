@@ -40,10 +40,14 @@ Skriptet använder bara Pythons standardbibliotek (inga externa runtime-beroende
 
 ## Användning
 
-### 1. Uppdatera hela `java-DTO` från `schema.json` (rekommenderat)
+### 1. Uppdatera hela `java-DTO` eller `java-runtime` från `schema.json`
 
 ```bash
+# SmallRye GraphQL (java-DTO): schema.graphqls + batchad GraphQLResource.java + pom.xml
 python3 python/apoc_to_graphqls.py java-DTO/schema.json --java-dto-dir java-DTO
+
+# Runtime neo4j-graphql-java (java-runtime): schema.graphqls med nästlad @cypher-auth
+python3 python/apoc_to_graphqls.py java-DTO/schema.json --java-runtime-dir java-runtime
 ```
 
 Detta skriver/uppdaterar:
@@ -71,6 +75,7 @@ python3 python/apoc_to_graphqls.py java-DTO/schema.json --out-only --exclude Int
 | `input` | Sökväg till exporterad `schema.json` från `apoc.meta.schema()`. |
 | `-o`, `--output` | Utfil för `.graphqls` (standard: `schema.graphqls`). |
 | `--java-dto-dir` | Genererar `schema.graphqls`, `GraphQLResource.java` och uppdaterar `pom.xml` i angiven `java-DTO`-katalog. |
+| `--java-runtime-dir` | Genererar `schema.graphqls` med `@cypher` `WHERE`-pushdown på både rot- och relationsfält i angiven `java-runtime`-katalog. |
 | `--package` | Java-paket för genererad `GraphQLResource` (standard: `eu.frosteby.graphql`). |
 | `--with-directives` | Genererar `@relation(name: ..., direction: ...)` för `neo4j-graphql-java`. |
 | `--out-only` | Tar bara med utgående relationer (`direction: out`). |

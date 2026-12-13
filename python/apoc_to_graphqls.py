@@ -210,6 +210,74 @@ def convert_apoc_to_sdl(
     return "\n".join(lines) + "\n"
 
 
+AUTH_WHERE_PLACEHOLDERS = """        WHERE NOT __authEnabled__
+           OR (
+                (n.allowedRoles IS NULL OR any(r IN n.allowedRoles WHERE r IN __authRoles__))
+                AND (__allowAllStatuses__ OR n.status IS NULL OR NOT toLower(n.status) IN __deniedStatuses__)
+                AND (NOT __requireOwnerMatch__ OR n.ownerId IS NULL OR n.ownerId = __authUser__)
+           )"""
+
+
+def generate_runtime_sdl(
+    schema: dict[str, Any],
+    include_incoming: bool = True,
+    exclude_labels: set[str] | None = None,
+) -> str:
+    """Generate GraphQL SDL with @cypher auth push-down on both root Query and nested relations."""
+    models = extract_graph_model(
+        schema=schema,
+        include_incoming=include_incoming,
+        exclude_labels=exclude_labels,
+        include_auth_fields=True,
+    )
+    used_custom_scalars: set[str] = set()
+    lines: list[str] = []
+    type_blocks: list[str] = []
+
+    for model in models:
+        field_lines: list[str] = []
+        for prop_name, gql_type in model.properties:
+            base_scalar = gql_type.strip("[]!")
+            if base_scalar in {"Date", "DateTime", "Time", "Point"}:
+                used_custom_scalars.add(base_scalar)
+            field_lines.append(f"    {prop_name}: {gql_type}")
+
+        for rel in model.relations:
+            cypher = (
+                f'    {rel.field_name}: [{rel.target_label}!] @cypher(statement: """\n'
+                f"        MATCH (this){rel.cypher_pattern}(n:{rel.target_label})\n"
+                f"{AUTH_WHERE_PLACEHOLDERS}\n"
+                f"        RETURN DISTINCT n\n"
+                f'    """)'
+            )
+            field_lines.append(cypher)
+
+        if not field_lines:
+            field_lines.append("    _empty: String")
+
+        type_blocks.append(f"type {model.label} {{\n" + "\n".join(field_lines) + "\n}")
+
+    for scalar in sorted(used_custom_scalars):
+        lines.append(f"scalar {scalar}")
+    if used_custom_scalars:
+        lines.append("")
+
+    lines.append("\n\n".join(type_blocks))
+
+    if models:
+        query_fields = [
+            f'    {model.query_field}: [{model.label}!]! @cypher(statement: """\n'
+            f"        MATCH (n:{model.label})\n"
+            f"{AUTH_WHERE_PLACEHOLDERS}\n"
+            f"        RETURN n\n"
+            f'    """)'
+            for model in models
+        ]
+        lines.append("\ntype Query {\n" + "\n".join(query_fields) + "\n}")
+
+    return "\n".join(lines) + "\n"
+
+
 def generate_fields_with_resolvers(
     schema: dict[str, Any],
     include_incoming: bool = True,
@@ -382,6 +450,12 @@ def main() -> None:
         help="Generate SmallRye schema.graphqls, batched GraphQLResource.java, and pom.xml fieldsWithResolvers into this directory",
     )
     parser.add_argument(
+        "--java-runtime-dir",
+        type=Path,
+        default=None,
+        help="Generate neo4j-graphql-java schema.graphqls with nested @cypher auth push-down into this directory",
+    )
+    parser.add_argument(
         "--package",
         default="eu.frosteby.graphql",
         help="Java package for generated GraphQLResource (default: eu.frosteby.graphql)",
@@ -434,6 +508,18 @@ def main() -> None:
             )
             pom_path.write_text(updated_pom, encoding="utf-8")
             print(f"Updated {pom_path} ({len(fields)} fieldsWithResolvers)")
+        return
+
+    if args.java_runtime_dir is not None:
+        sdl_path = args.java_runtime_dir / "src/main/resources/graphql/schema.graphqls"
+        sdl = generate_runtime_sdl(
+            schema=schema,
+            include_incoming=include_incoming,
+            exclude_labels=exclude_labels,
+        )
+        sdl_path.parent.mkdir(parents=True, exist_ok=True)
+        sdl_path.write_text(sdl, encoding="utf-8")
+        print(f"Wrote {sdl_path} ({len(sdl.splitlines())} lines)")
         return
 
     sdl = convert_apoc_to_sdl(
