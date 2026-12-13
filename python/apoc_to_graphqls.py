@@ -2,6 +2,7 @@
 import argparse
 import json
 import re
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
@@ -21,6 +22,29 @@ TYPE_MAP = {
     "LOCAL_TIME": "Time",
     "POINT": "Point",
 }
+
+
+@dataclass(frozen=True)
+class RelationField:
+    source_label: str
+    field_name: str
+    target_label: str
+    rel_type: str
+    direction: str  # "OUT" or "IN"
+
+    @property
+    def cypher_pattern(self) -> str:
+        if self.direction == "IN":
+            return f"<-[:{self.rel_type}]-"
+        return f"-[:{self.rel_type}]->"
+
+
+@dataclass(frozen=True)
+class NodeModel:
+    label: str
+    query_field: str
+    properties: list[tuple[str, str]]
+    relations: list[RelationField]
 
 
 def to_camel_case(name: str) -> str:
@@ -57,17 +81,14 @@ def map_property_type(prop_meta: dict[str, Any]) -> str:
     return f"{gql_type}{bang}"
 
 
-def convert_apoc_to_sdl(
+def extract_graph_model(
     schema: dict[str, Any],
-    include_directives: bool = False,
     include_incoming: bool = True,
     exclude_labels: set[str] | None = None,
-) -> str:
+    include_auth_fields: bool = False,
+) -> list[NodeModel]:
+    """Extract normalized node models (properties + disambiguated relationships) from APOC schema."""
     exclude_labels = exclude_labels or set()
-    used_custom_scalars: set[str] = set()
-    lines: list[str] = []
-
-    # Filter only node entries (APOC also includes top-level 'relationship' entries)
     nodes = {
         label: meta
         for label, meta in schema.items()
@@ -77,24 +98,22 @@ def convert_apoc_to_sdl(
         and not label.startswith("_")
     }
 
-    type_blocks: list[str] = []
-
+    models: list[NodeModel] = []
     for label, meta in sorted(nodes.items()):
-        field_lines: list[str] = []
         seen_field_names: set[str] = set()
+        prop_list: list[tuple[str, str]] = []
 
-        # 1. Node properties
         properties: dict[str, Any] = meta.get("properties", {})
         for prop_name, prop_meta in sorted(properties.items()):
             gql_type = map_property_type(prop_meta)
-            base_scalar = gql_type.strip("[]!")
-            if base_scalar in {"Date", "DateTime", "Time", "Point"}:
-                used_custom_scalars.add(base_scalar)
-
-            field_lines.append(f"    {prop_name}: {gql_type}")
+            prop_list.append((prop_name, gql_type))
             seen_field_names.add(prop_name)
 
-        # 2. Relationships
+        if include_auth_fields and "allowedRoles" not in seen_field_names:
+            prop_list.append(("allowedRoles", "[String!]"))
+            seen_field_names.add("allowedRoles")
+
+        rel_list: list[RelationField] = []
         relationships: dict[str, Any] = meta.get("relationships", {})
         for rel_type, rel_meta in sorted(relationships.items()):
             direction = rel_meta.get("direction", "out").upper()
@@ -108,28 +127,72 @@ def convert_apoc_to_sdl(
 
             for target_label in sorted(targets):
                 base_name = pluralize(to_camel_case(target_label))
-                # Disambiguate if multiple relationship types point to the same target label
                 field_name = (
                     f"{to_camel_case(rel_type)}{target_label}s"
                     if base_name in seen_field_names
                     else base_name
                 )
                 seen_field_names.add(field_name)
-
-                directive = (
-                    f' @relation(name: "{rel_type}", direction: {direction})'
-                    if include_directives
-                    else ""
+                rel_list.append(
+                    RelationField(
+                        source_label=label,
+                        field_name=field_name,
+                        target_label=target_label,
+                        rel_type=rel_type,
+                        direction=direction,
+                    )
                 )
-                field_lines.append(f"    {field_name}: [{target_label}!]{directive}")
+
+        models.append(
+            NodeModel(
+                label=label,
+                query_field=pluralize(to_camel_case(label)),
+                properties=prop_list,
+                relations=rel_list,
+            )
+        )
+
+    return models
+
+
+def convert_apoc_to_sdl(
+    schema: dict[str, Any],
+    include_directives: bool = False,
+    include_incoming: bool = True,
+    exclude_labels: set[str] | None = None,
+    include_auth_fields: bool = False,
+) -> str:
+    models = extract_graph_model(
+        schema=schema,
+        include_incoming=include_incoming,
+        exclude_labels=exclude_labels,
+        include_auth_fields=include_auth_fields,
+    )
+    used_custom_scalars: set[str] = set()
+    lines: list[str] = []
+    type_blocks: list[str] = []
+
+    for model in models:
+        field_lines: list[str] = []
+        for prop_name, gql_type in model.properties:
+            base_scalar = gql_type.strip("[]!")
+            if base_scalar in {"Date", "DateTime", "Time", "Point"}:
+                used_custom_scalars.add(base_scalar)
+            field_lines.append(f"    {prop_name}: {gql_type}")
+
+        for rel in model.relations:
+            directive = (
+                f' @relation(name: "{rel.rel_type}", direction: {rel.direction})'
+                if include_directives
+                else ""
+            )
+            field_lines.append(f"    {rel.field_name}: [{rel.target_label}!]{directive}")
 
         if not field_lines:
             field_lines.append("    _empty: String")
 
-        block = f"type {label} {{\n" + "\n".join(field_lines) + "\n}"
-        type_blocks.append(block)
+        type_blocks.append(f"type {model.label} {{\n" + "\n".join(field_lines) + "\n}")
 
-    # Prepend scalar declarations if temporal/spatial properties were found
     for scalar in sorted(used_custom_scalars):
         lines.append(f"scalar {scalar}")
     if used_custom_scalars:
@@ -137,15 +200,134 @@ def convert_apoc_to_sdl(
 
     lines.append("\n\n".join(type_blocks))
 
-    # Add root Query block when generating plain SDL for DGS / SmallRye
-    if not include_directives and nodes:
+    if not include_directives and models:
         query_fields = [
-            f"    {pluralize(to_camel_case(label))}: [{label}!]!"
-            for label in sorted(nodes.keys())
+            f"    {model.query_field}: [{model.label}!]!"
+            for model in models
         ]
         lines.append("\ntype Query {\n" + "\n".join(query_fields) + "\n}")
 
     return "\n".join(lines) + "\n"
+
+
+def generate_fields_with_resolvers(
+    schema: dict[str, Any],
+    include_incoming: bool = True,
+    exclude_labels: set[str] | None = None,
+) -> list[str]:
+    """Return Type.field entries for graphql-codegen-maven-plugin <fieldsWithResolvers>."""
+    models = extract_graph_model(
+        schema=schema,
+        include_incoming=include_incoming,
+        exclude_labels=exclude_labels,
+    )
+    return [
+        f"{model.label}.{rel.field_name}"
+        for model in models
+        for rel in model.relations
+    ]
+
+
+def generate_smallrye_resource(
+    schema: dict[str, Any],
+    package: str = "eu.frosteby.graphql",
+    dto_package: str = "eu.frosteby.graphql.dto",
+    class_name: str = "GraphQLResource",
+    include_incoming: bool = True,
+    exclude_labels: set[str] | None = None,
+) -> str:
+    """Generate a Quarkus SmallRye @GraphQLApi class with batched @Source List<T> resolvers."""
+    models = extract_graph_model(
+        schema=schema,
+        include_incoming=include_incoming,
+        exclude_labels=exclude_labels,
+    )
+
+    lines: list[str] = [
+        "// AUTO-GENERATED from Neo4j APOC schema by python/apoc_to_graphqls.py",
+        "// Regenerate with: python3 python/apoc_to_graphqls.py java-DTO/schema.json --java-dto-dir java-DTO",
+        f"package {package};",
+        "",
+    ]
+
+    for model in models:
+        lines.append(f"import {dto_package}.{model.label};")
+
+    lines.extend(
+        [
+            "import jakarta.inject.Inject;",
+            "import org.eclipse.microprofile.graphql.GraphQLApi;",
+            "import org.eclipse.microprofile.graphql.Name;",
+            "import org.eclipse.microprofile.graphql.Query;",
+            "import org.eclipse.microprofile.graphql.Source;",
+            "",
+            "import java.util.List;",
+            "import java.util.Map;",
+            "",
+            "@GraphQLApi",
+            f"public class {class_name} {{",
+            "",
+            "    @Inject",
+            "    GraphQLAuthService authService;",
+            "",
+            "    @Inject",
+            "    Neo4jGraphRepository repository;",
+        ]
+    )
+
+    for model in models:
+        lines.extend(
+            [
+                "",
+                f'    @Query("{model.query_field}")',
+                f"    public List<{model.label}> {model.query_field}() {{",
+                f'        OpaClient.OpaDecision decision = authService.authorize("query", "{model.query_field}", "{model.label}", Map.of());',
+                f'        return repository.findNodes("{model.label}", decision, {model.label}.class);',
+                "    }",
+            ]
+        )
+
+    for model in models:
+        if not model.relations:
+            continue
+        lines.append("")
+        lines.append(f"    // {model.label} relationships (batched to avoid N+1)")
+        method_prefix = to_camel_case(model.label)
+        for rel in model.relations:
+            method_name = f"{method_prefix}{rel.field_name[0].upper()}{rel.field_name[1:]}"
+            lines.extend(
+                [
+                    f'    @Name("{rel.field_name}")',
+                    f"    public List<List<{rel.target_label}>> {method_name}(@Source List<{model.label}> sources) {{",
+                    f'        OpaClient.OpaDecision decision = authService.authorize("query", "{rel.field_name}", "{rel.target_label}", Map.of());',
+                    "        return repository.findRelatedBatch(",
+                    f'                "{model.label}",',
+                    f"                sources.stream().map({model.label}::getId).toList(),",
+                    f'                "{rel.cypher_pattern}",',
+                    f'                "{rel.target_label}",',
+                    "                decision,",
+                    f"                {rel.target_label}.class",
+                    "        );",
+                    "    }",
+                    "",
+                ]
+            )
+
+    if lines[-1] == "":
+        lines.pop()
+    lines.append("}")
+    return "\n".join(lines) + "\n"
+
+
+def update_pom_fields_with_resolvers(pom_content: str, fields: list[str]) -> str:
+    """Replace the <fieldsWithResolvers>...</fieldsWithResolvers> block in pom.xml."""
+    indent = "                            "
+    param_lines = "\n".join(f"{indent}    <param>{f}</param>" for f in fields)
+    replacement = f"{indent}<fieldsWithResolvers>\n{param_lines}\n{indent}</fieldsWithResolvers>"
+    pattern = re.compile(r"[ \t]*<fieldsWithResolvers>.*?</fieldsWithResolvers>", re.DOTALL)
+    if not pattern.search(pom_content):
+        raise ValueError("Could not find <fieldsWithResolvers>...</fieldsWithResolvers> in pom.xml")
+    return pattern.sub(replacement, pom_content, count=1)
 
 
 def unwrap_apoc_schema(raw_data: Any) -> dict[str, Any]:
@@ -171,7 +353,7 @@ def unwrap_apoc_schema(raw_data: Any) -> dict[str, Any]:
 
 def main() -> None:
     parser = argparse.ArgumentParser(
-        description="Convert Neo4j apoc.meta.schema() JSON into GraphQL SDL (.graphqls)."
+        description="Convert Neo4j apoc.meta.schema() JSON into GraphQL SDL (.graphqls) and SmallRye GraphQL resolvers."
     )
     parser.add_argument("input", type=Path, help="Path to apoc_schema.json")
     parser.add_argument(
@@ -193,16 +375,72 @@ def main() -> None:
         default=[],
         help="Node labels to exclude from the schema",
     )
+    parser.add_argument(
+        "--java-dto-dir",
+        type=Path,
+        default=None,
+        help="Generate SmallRye schema.graphqls, batched GraphQLResource.java, and pom.xml fieldsWithResolvers into this directory",
+    )
+    parser.add_argument(
+        "--package",
+        default="eu.frosteby.graphql",
+        help="Java package for generated GraphQLResource (default: eu.frosteby.graphql)",
+    )
 
     args = parser.parse_args()
     raw_data = json.loads(args.input.read_text(encoding="utf-8"))
     schema = unwrap_apoc_schema(raw_data)
+    exclude_labels = set(args.exclude)
+    include_incoming = not args.out_only
+
+    if args.java_dto_dir is not None:
+        base = args.java_dto_dir
+        sdl_path = base / "src/main/resources/graphql/schema.graphqls"
+        pkg_path = Path(*args.package.split("."))
+        resource_path = base / "src/main/java" / pkg_path / "GraphQLResource.java"
+        pom_path = base / "pom.xml"
+
+        sdl = convert_apoc_to_sdl(
+            schema=schema,
+            include_directives=False,
+            include_incoming=include_incoming,
+            exclude_labels=exclude_labels,
+            include_auth_fields=True,
+        )
+        sdl_path.parent.mkdir(parents=True, exist_ok=True)
+        sdl_path.write_text(sdl, encoding="utf-8")
+        print(f"Wrote {sdl_path} ({len(sdl.splitlines())} lines)")
+
+        resource_java = generate_smallrye_resource(
+            schema=schema,
+            package=args.package,
+            dto_package=f"{args.package}.dto",
+            include_incoming=include_incoming,
+            exclude_labels=exclude_labels,
+        )
+        resource_path.parent.mkdir(parents=True, exist_ok=True)
+        resource_path.write_text(resource_java, encoding="utf-8")
+        print(f"Wrote {resource_path} ({len(resource_java.splitlines())} lines)")
+
+        if pom_path.exists():
+            fields = generate_fields_with_resolvers(
+                schema=schema,
+                include_incoming=include_incoming,
+                exclude_labels=exclude_labels,
+            )
+            updated_pom = update_pom_fields_with_resolvers(
+                pom_path.read_text(encoding="utf-8"),
+                fields,
+            )
+            pom_path.write_text(updated_pom, encoding="utf-8")
+            print(f"Updated {pom_path} ({len(fields)} fieldsWithResolvers)")
+        return
 
     sdl = convert_apoc_to_sdl(
         schema=schema,
         include_directives=args.with_directives,
-        include_incoming=not args.out_only,
-        exclude_labels=set(args.exclude),
+        include_incoming=include_incoming,
+        exclude_labels=exclude_labels,
     )
 
     args.output.parent.mkdir(parents=True, exist_ok=True)

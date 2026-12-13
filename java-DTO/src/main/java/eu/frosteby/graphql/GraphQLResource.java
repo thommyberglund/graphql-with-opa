@@ -1,3 +1,5 @@
+// AUTO-GENERATED from Neo4j APOC schema by python/apoc_to_graphqls.py
+// Regenerate with: python3 python/apoc_to_graphqls.py java-DTO/schema.json --java-dto-dir java-DTO
 package eu.frosteby.graphql;
 
 import eu.frosteby.graphql.dto.Character;
@@ -8,6 +10,7 @@ import eu.frosteby.graphql.dto.PlotThread;
 import eu.frosteby.graphql.dto.Scene;
 import jakarta.inject.Inject;
 import org.eclipse.microprofile.graphql.GraphQLApi;
+import org.eclipse.microprofile.graphql.Name;
 import org.eclipse.microprofile.graphql.Query;
 import org.eclipse.microprofile.graphql.Source;
 
@@ -26,197 +29,450 @@ public class GraphQLResource {
     @Query("characters")
     public List<Character> characters() {
         OpaClient.OpaDecision decision = authService.authorize("query", "characters", "Character", Map.of());
-        return repository.findCharacters(decision);
+        return repository.findNodes("Character", decision, Character.class);
     }
 
     @Query("higherpowers")
     public List<HigherPower> higherpowers() {
         OpaClient.OpaDecision decision = authService.authorize("query", "higherpowers", "HigherPower", Map.of());
-        return repository.findHigherPowers(decision);
+        return repository.findNodes("HigherPower", decision, HigherPower.class);
     }
 
     @Query("locations")
     public List<Location> locations() {
         OpaClient.OpaDecision decision = authService.authorize("query", "locations", "Location", Map.of());
-        return repository.findLocations(decision);
+        return repository.findNodes("Location", decision, Location.class);
     }
 
     @Query("organizations")
     public List<Organization> organizations() {
         OpaClient.OpaDecision decision = authService.authorize("query", "organizations", "Organization", Map.of());
-        return repository.findOrganizations(decision);
+        return repository.findNodes("Organization", decision, Organization.class);
     }
 
     @Query("plotthreads")
     public List<PlotThread> plotthreads() {
         OpaClient.OpaDecision decision = authService.authorize("query", "plotthreads", "PlotThread", Map.of());
-        return repository.findPlotThreads(decision);
+        return repository.findNodes("PlotThread", decision, PlotThread.class);
     }
 
     @Query("scenes")
     public List<Scene> scenes() {
         OpaClient.OpaDecision decision = authService.authorize("query", "scenes", "Scene", Map.of());
-        return repository.findScenes(decision);
+        return repository.findNodes("Scene", decision, Scene.class);
     }
 
-    // Vilken karaktär gillar vem?
-    public List<Scene> scenes(@Source Character character) {
+    // Character relationships (batched to avoid N+1)
+    @Name("scenes")
+    public List<List<Scene>> characterScenes(@Source List<Character> sources) {
         OpaClient.OpaDecision decision = authService.authorize("query", "scenes", "Scene", Map.of());
-        return repository.findRelated("Character", character.getId(), "<-[:FEATURES]-", "Scene", decision, repository::toScene);
+        return repository.findRelatedBatch(
+                "Character",
+                sources.stream().map(Character::getId).toList(),
+                "<-[:FEATURES]-",
+                "Scene",
+                decision,
+                Scene.class
+        );
     }
 
-    public List<Scene> povCharacterScenes(@Source Character character) {
+    @Name("povCharacterScenes")
+    public List<List<Scene>> characterPovCharacterScenes(@Source List<Character> sources) {
         OpaClient.OpaDecision decision = authService.authorize("query", "povCharacterScenes", "Scene", Map.of());
-        return repository.findRelated("Character", character.getId(), "<-[:POV_CHARACTER]-", "Scene", decision, repository::toScene);
+        return repository.findRelatedBatch(
+                "Character",
+                sources.stream().map(Character::getId).toList(),
+                "<-[:POV_CHARACTER]-",
+                "Scene",
+                decision,
+                Scene.class
+        );
     }
 
-    public List<Character> characters(@Source Character character) {
+    @Name("characters")
+    public List<List<Character>> characterCharacters(@Source List<Character> sources) {
         OpaClient.OpaDecision decision = authService.authorize("query", "characters", "Character", Map.of());
-        return repository.findRelated("Character", character.getId(), "-[:RELATION]->", "Character", decision, repository::toCharacter);
+        return repository.findRelatedBatch(
+                "Character",
+                sources.stream().map(Character::getId).toList(),
+                "-[:RELATION]->",
+                "Character",
+                decision,
+                Character.class
+        );
     }
 
-    // Vilka högre makter håller ihop?
-    public List<Location> locations(@Source HigherPower higherPower) {
+
+    // HigherPower relationships (batched to avoid N+1)
+    @Name("locations")
+    public List<List<Location>> higherpowerLocations(@Source List<HigherPower> sources) {
         OpaClient.OpaDecision decision = authService.authorize("query", "locations", "Location", Map.of());
-        return repository.findRelated("HigherPower", higherPower.getId(), "-[:EXPANDS_INTO]->", "Location", decision, repository::toLocation);
+        return repository.findRelatedBatch(
+                "HigherPower",
+                sources.stream().map(HigherPower::getId).toList(),
+                "-[:EXPANDS_INTO]->",
+                "Location",
+                decision,
+                Location.class
+        );
     }
 
-    public List<Location> formerlyRuledLocations(@Source HigherPower higherPower) {
+    @Name("formerlyRuledLocations")
+    public List<List<Location>> higherpowerFormerlyRuledLocations(@Source List<HigherPower> sources) {
         OpaClient.OpaDecision decision = authService.authorize("query", "formerlyRuledLocations", "Location", Map.of());
-        return repository.findRelated("HigherPower", higherPower.getId(), "-[:FORMERLY_RULED]->", "Location", decision, repository::toLocation);
+        return repository.findRelatedBatch(
+                "HigherPower",
+                sources.stream().map(HigherPower::getId).toList(),
+                "-[:FORMERLY_RULED]->",
+                "Location",
+                decision,
+                Location.class
+        );
     }
 
-    public List<Organization> organizations(@Source HigherPower higherPower) {
+    @Name("organizations")
+    public List<List<Organization>> higherpowerOrganizations(@Source List<HigherPower> sources) {
         OpaClient.OpaDecision decision = authService.authorize("query", "organizations", "Organization", Map.of());
-        return repository.findRelated("HigherPower", higherPower.getId(), "<-[:INFLUENCED_BY]-", "Organization", decision, repository::toOrganization);
+        return repository.findRelatedBatch(
+                "HigherPower",
+                sources.stream().map(HigherPower::getId).toList(),
+                "<-[:INFLUENCED_BY]-",
+                "Organization",
+                decision,
+                Organization.class
+        );
     }
 
-    public List<Organization> loyalToOrganizations(@Source HigherPower higherPower) {
+    @Name("plotthreads")
+    public List<List<PlotThread>> higherpowerPlotthreads(@Source List<HigherPower> sources) {
+        OpaClient.OpaDecision decision = authService.authorize("query", "plotthreads", "PlotThread", Map.of());
+        return repository.findRelatedBatch(
+                "HigherPower",
+                sources.stream().map(HigherPower::getId).toList(),
+                "<-[:INVOLVES]-",
+                "PlotThread",
+                decision,
+                PlotThread.class
+        );
+    }
+
+    @Name("loyalToOrganizations")
+    public List<List<Organization>> higherpowerLoyalToOrganizations(@Source List<HigherPower> sources) {
         OpaClient.OpaDecision decision = authService.authorize("query", "loyalToOrganizations", "Organization", Map.of());
-        return repository.findRelated("HigherPower", higherPower.getId(), "<-[:LOYAL_TO]-", "Organization", decision, repository::toOrganization);
+        return repository.findRelatedBatch(
+                "HigherPower",
+                sources.stream().map(HigherPower::getId).toList(),
+                "<-[:LOYAL_TO]-",
+                "Organization",
+                decision,
+                Organization.class
+        );
     }
 
-    public List<PlotThread> plotthreads(@Source HigherPower higherPower) {
-        OpaClient.OpaDecision decision = authService.authorize("query", "plotthreads", "PlotThread", Map.of());
-        return repository.findRelated("HigherPower", higherPower.getId(), "<-[:INVOLVES]-", "PlotThread", decision, repository::toPlotThread);
-    }
-
-    public List<HigherPower> higherpowers(@Source HigherPower higherPower) {
+    @Name("higherpowers")
+    public List<List<HigherPower>> higherpowerHigherpowers(@Source List<HigherPower> sources) {
         OpaClient.OpaDecision decision = authService.authorize("query", "higherpowers", "HigherPower", Map.of());
-        return repository.findRelated("HigherPower", higherPower.getId(), "-[:RIVAL_OF]->", "HigherPower", decision, repository::toHigherPower);
+        return repository.findRelatedBatch(
+                "HigherPower",
+                sources.stream().map(HigherPower::getId).toList(),
+                "-[:RIVAL_OF]->",
+                "HigherPower",
+                decision,
+                HigherPower.class
+        );
     }
 
-    // Platser
-    public List<HigherPower> higherpowers(@Source Location location) {
+
+    // Location relationships (batched to avoid N+1)
+    @Name("higherpowers")
+    public List<List<HigherPower>> locationHigherpowers(@Source List<Location> sources) {
         OpaClient.OpaDecision decision = authService.authorize("query", "higherpowers", "HigherPower", Map.of());
-        return repository.findRelated("Location", location.getId(), "<-[:EXPANDS_INTO]-", "HigherPower", decision, repository::toHigherPower);
+        return repository.findRelatedBatch(
+                "Location",
+                sources.stream().map(Location::getId).toList(),
+                "<-[:EXPANDS_INTO]-",
+                "HigherPower",
+                decision,
+                HigherPower.class
+        );
     }
 
-    public List<HigherPower> formerlyRuledHigherPowers(@Source Location location) {
+    @Name("formerlyRuledHigherPowers")
+    public List<List<HigherPower>> locationFormerlyRuledHigherPowers(@Source List<Location> sources) {
         OpaClient.OpaDecision decision = authService.authorize("query", "formerlyRuledHigherPowers", "HigherPower", Map.of());
-        return repository.findRelated("Location", location.getId(), "<-[:FORMERLY_RULED]-", "HigherPower", decision, repository::toHigherPower);
+        return repository.findRelatedBatch(
+                "Location",
+                sources.stream().map(Location::getId).toList(),
+                "<-[:FORMERLY_RULED]-",
+                "HigherPower",
+                decision,
+                HigherPower.class
+        );
     }
 
-    public List<Organization> organizations(@Source Location location) {
+    @Name("organizations")
+    public List<List<Organization>> locationOrganizations(@Source List<Location> sources) {
         OpaClient.OpaDecision decision = authService.authorize("query", "organizations", "Organization", Map.of());
-        return repository.findRelated("Location", location.getId(), "<-[:GUARDS]-", "Organization", decision, repository::toOrganization);
+        return repository.findRelatedBatch(
+                "Location",
+                sources.stream().map(Location::getId).toList(),
+                "<-[:GUARDS]-",
+                "Organization",
+                decision,
+                Organization.class
+        );
     }
 
-    public List<Organization> operatesInOrganizations(@Source Location location) {
+    @Name("plotthreads")
+    public List<List<PlotThread>> locationPlotthreads(@Source List<Location> sources) {
+        OpaClient.OpaDecision decision = authService.authorize("query", "plotthreads", "PlotThread", Map.of());
+        return repository.findRelatedBatch(
+                "Location",
+                sources.stream().map(Location::getId).toList(),
+                "<-[:INVOLVES]-",
+                "PlotThread",
+                decision,
+                PlotThread.class
+        );
+    }
+
+    @Name("scenes")
+    public List<List<Scene>> locationScenes(@Source List<Location> sources) {
+        OpaClient.OpaDecision decision = authService.authorize("query", "scenes", "Scene", Map.of());
+        return repository.findRelatedBatch(
+                "Location",
+                sources.stream().map(Location::getId).toList(),
+                "<-[:OCCURRED_AT]-",
+                "Scene",
+                decision,
+                Scene.class
+        );
+    }
+
+    @Name("operatesInOrganizations")
+    public List<List<Organization>> locationOperatesInOrganizations(@Source List<Location> sources) {
         OpaClient.OpaDecision decision = authService.authorize("query", "operatesInOrganizations", "Organization", Map.of());
-        return repository.findRelated("Location", location.getId(), "<-[:OPERATES_IN]-", "Organization", decision, repository::toOrganization);
+        return repository.findRelatedBatch(
+                "Location",
+                sources.stream().map(Location::getId).toList(),
+                "<-[:OPERATES_IN]-",
+                "Organization",
+                decision,
+                Organization.class
+        );
     }
 
-    public List<PlotThread> plotthreads(@Source Location location) {
-        OpaClient.OpaDecision decision = authService.authorize("query", "plotthreads", "PlotThread", Map.of());
-        return repository.findRelated("Location", location.getId(), "<-[:INVOLVES]-", "PlotThread", decision, repository::toPlotThread);
-    }
-
-    public List<Scene> scenes(@Source Location location) {
-        OpaClient.OpaDecision decision = authService.authorize("query", "scenes", "Scene", Map.of());
-        return repository.findRelated("Location", location.getId(), "<-[:OCCURRED_AT]-", "Scene", decision, repository::toScene);
-    }
-
-    public List<Location> locations(@Source Location location) {
+    @Name("locations")
+    public List<List<Location>> locationLocations(@Source List<Location> sources) {
         OpaClient.OpaDecision decision = authService.authorize("query", "locations", "Location", Map.of());
-        return repository.findRelated("Location", location.getId(), "-[:PART_OF]->", "Location", decision, repository::toLocation);
+        return repository.findRelatedBatch(
+                "Location",
+                sources.stream().map(Location::getId).toList(),
+                "-[:PART_OF]->",
+                "Location",
+                decision,
+                Location.class
+        );
     }
 
-    // Organisationer osv
-    public List<Location> locations(@Source Organization organization) {
+
+    // Organization relationships (batched to avoid N+1)
+    @Name("locations")
+    public List<List<Location>> organizationLocations(@Source List<Organization> sources) {
         OpaClient.OpaDecision decision = authService.authorize("query", "locations", "Location", Map.of());
-        return repository.findRelated("Organization", organization.getId(), "-[:GUARDS]->", "Location", decision, repository::toLocation);
+        return repository.findRelatedBatch(
+                "Organization",
+                sources.stream().map(Organization::getId).toList(),
+                "-[:GUARDS]->",
+                "Location",
+                decision,
+                Location.class
+        );
     }
 
-    public List<Location> operatesInLocations(@Source Organization organization) {
-        OpaClient.OpaDecision decision = authService.authorize("query", "operatesInLocations", "Location", Map.of());
-        return repository.findRelated("Organization", organization.getId(), "-[:OPERATES_IN]->", "Location", decision, repository::toLocation);
-    }
-
-    public List<HigherPower> higherpowers(@Source Organization organization) {
+    @Name("higherpowers")
+    public List<List<HigherPower>> organizationHigherpowers(@Source List<Organization> sources) {
         OpaClient.OpaDecision decision = authService.authorize("query", "higherpowers", "HigherPower", Map.of());
-        return repository.findRelated("Organization", organization.getId(), "-[:INFLUENCED_BY]->", "HigherPower", decision, repository::toHigherPower);
+        return repository.findRelatedBatch(
+                "Organization",
+                sources.stream().map(Organization::getId).toList(),
+                "-[:INFLUENCED_BY]->",
+                "HigherPower",
+                decision,
+                HigherPower.class
+        );
     }
 
-    public List<HigherPower> loyalToHigherPowers(@Source Organization organization) {
+    @Name("plotthreads")
+    public List<List<PlotThread>> organizationPlotthreads(@Source List<Organization> sources) {
+        OpaClient.OpaDecision decision = authService.authorize("query", "plotthreads", "PlotThread", Map.of());
+        return repository.findRelatedBatch(
+                "Organization",
+                sources.stream().map(Organization::getId).toList(),
+                "<-[:INVOLVES]-",
+                "PlotThread",
+                decision,
+                PlotThread.class
+        );
+    }
+
+    @Name("loyalToHigherPowers")
+    public List<List<HigherPower>> organizationLoyalToHigherPowers(@Source List<Organization> sources) {
         OpaClient.OpaDecision decision = authService.authorize("query", "loyalToHigherPowers", "HigherPower", Map.of());
-        return repository.findRelated("Organization", organization.getId(), "-[:LOYAL_TO]->", "HigherPower", decision, repository::toHigherPower);
+        return repository.findRelatedBatch(
+                "Organization",
+                sources.stream().map(Organization::getId).toList(),
+                "-[:LOYAL_TO]->",
+                "HigherPower",
+                decision,
+                HigherPower.class
+        );
     }
 
-    public List<HigherPower> rivalOfHigherPowers(@Source Organization organization) {
+    @Name("operatesInLocations")
+    public List<List<Location>> organizationOperatesInLocations(@Source List<Organization> sources) {
+        OpaClient.OpaDecision decision = authService.authorize("query", "operatesInLocations", "Location", Map.of());
+        return repository.findRelatedBatch(
+                "Organization",
+                sources.stream().map(Organization::getId).toList(),
+                "-[:OPERATES_IN]->",
+                "Location",
+                decision,
+                Location.class
+        );
+    }
+
+    @Name("rivalOfHigherPowers")
+    public List<List<HigherPower>> organizationRivalOfHigherPowers(@Source List<Organization> sources) {
         OpaClient.OpaDecision decision = authService.authorize("query", "rivalOfHigherPowers", "HigherPower", Map.of());
-        return repository.findRelated("Organization", organization.getId(), "-[:RIVAL_OF]->", "HigherPower", decision, repository::toHigherPower);
+        return repository.findRelatedBatch(
+                "Organization",
+                sources.stream().map(Organization::getId).toList(),
+                "-[:RIVAL_OF]->",
+                "HigherPower",
+                decision,
+                HigherPower.class
+        );
     }
 
-    public List<PlotThread> plotthreads(@Source Organization organization) {
-        OpaClient.OpaDecision decision = authService.authorize("query", "plotthreads", "PlotThread", Map.of());
-        return repository.findRelated("Organization", organization.getId(), "<-[:INVOLVES]-", "PlotThread", decision, repository::toPlotThread);
-    }
-
-    public List<Organization> organizations(@Source Organization organization) {
+    @Name("organizations")
+    public List<List<Organization>> organizationOrganizations(@Source List<Organization> sources) {
         OpaClient.OpaDecision decision = authService.authorize("query", "organizations", "Organization", Map.of());
-        return repository.findRelated("Organization", organization.getId(), "-[:RIVAL_OF]->", "Organization", decision, repository::toOrganization);
+        return repository.findRelatedBatch(
+                "Organization",
+                sources.stream().map(Organization::getId).toList(),
+                "-[:RIVAL_OF]->",
+                "Organization",
+                decision,
+                Organization.class
+        );
     }
 
-    // Plotten!
-    public List<HigherPower> higherpowers(@Source PlotThread plotThread) {
+
+    // PlotThread relationships (batched to avoid N+1)
+    @Name("higherpowers")
+    public List<List<HigherPower>> plotthreadHigherpowers(@Source List<PlotThread> sources) {
         OpaClient.OpaDecision decision = authService.authorize("query", "higherpowers", "HigherPower", Map.of());
-        return repository.findRelated("PlotThread", plotThread.getId(), "-[:INVOLVES]->", "HigherPower", decision, repository::toHigherPower);
+        return repository.findRelatedBatch(
+                "PlotThread",
+                sources.stream().map(PlotThread::getId).toList(),
+                "-[:INVOLVES]->",
+                "HigherPower",
+                decision,
+                HigherPower.class
+        );
     }
 
-    public List<Location> locations(@Source PlotThread plotThread) {
+    @Name("locations")
+    public List<List<Location>> plotthreadLocations(@Source List<PlotThread> sources) {
         OpaClient.OpaDecision decision = authService.authorize("query", "locations", "Location", Map.of());
-        return repository.findRelated("PlotThread", plotThread.getId(), "-[:INVOLVES]->", "Location", decision, repository::toLocation);
+        return repository.findRelatedBatch(
+                "PlotThread",
+                sources.stream().map(PlotThread::getId).toList(),
+                "-[:INVOLVES]->",
+                "Location",
+                decision,
+                Location.class
+        );
     }
 
-    public List<Organization> organizations(@Source PlotThread plotThread) {
+    @Name("organizations")
+    public List<List<Organization>> plotthreadOrganizations(@Source List<PlotThread> sources) {
         OpaClient.OpaDecision decision = authService.authorize("query", "organizations", "Organization", Map.of());
-        return repository.findRelated("PlotThread", plotThread.getId(), "-[:INVOLVES]->", "Organization", decision, repository::toOrganization);
+        return repository.findRelatedBatch(
+                "PlotThread",
+                sources.stream().map(PlotThread::getId).toList(),
+                "-[:INVOLVES]->",
+                "Organization",
+                decision,
+                Organization.class
+        );
     }
 
-    public List<Scene> scenes(@Source PlotThread plotThread) {
+    @Name("scenes")
+    public List<List<Scene>> plotthreadScenes(@Source List<PlotThread> sources) {
         OpaClient.OpaDecision decision = authService.authorize("query", "scenes", "Scene", Map.of());
-        return repository.findRelated("PlotThread", plotThread.getId(), "<-[:TIED_TO_THREAD]-", "Scene", decision, repository::toScene);
+        return repository.findRelatedBatch(
+                "PlotThread",
+                sources.stream().map(PlotThread::getId).toList(),
+                "<-[:TIED_TO_THREAD]-",
+                "Scene",
+                decision,
+                Scene.class
+        );
     }
 
-    // Scener
-    public List<Character> characters(@Source Scene scene) {
+
+    // Scene relationships (batched to avoid N+1)
+    @Name("characters")
+    public List<List<Character>> sceneCharacters(@Source List<Scene> sources) {
         OpaClient.OpaDecision decision = authService.authorize("query", "characters", "Character", Map.of());
-        return repository.findRelated("Scene", scene.getId(), "-[:FEATURES]->", "Character", decision, repository::toCharacter);
+        return repository.findRelatedBatch(
+                "Scene",
+                sources.stream().map(Scene::getId).toList(),
+                "-[:FEATURES]->",
+                "Character",
+                decision,
+                Character.class
+        );
     }
 
-    public List<Character> povCharacterCharacters(@Source Scene scene) {
-        OpaClient.OpaDecision decision = authService.authorize("query", "povCharacterCharacters", "Character", Map.of());
-        return repository.findRelated("Scene", scene.getId(), "-[:POV_CHARACTER]->", "Character", decision, repository::toCharacter);
-    }
-
-    public List<Location> locations(@Source Scene scene) {
+    @Name("locations")
+    public List<List<Location>> sceneLocations(@Source List<Scene> sources) {
         OpaClient.OpaDecision decision = authService.authorize("query", "locations", "Location", Map.of());
-        return repository.findRelated("Scene", scene.getId(), "-[:OCCURRED_AT]->", "Location", decision, repository::toLocation);
+        return repository.findRelatedBatch(
+                "Scene",
+                sources.stream().map(Scene::getId).toList(),
+                "-[:OCCURRED_AT]->",
+                "Location",
+                decision,
+                Location.class
+        );
     }
 
-    public List<PlotThread> plotthreads(@Source Scene scene) {
+    @Name("povCharacterCharacters")
+    public List<List<Character>> scenePovCharacterCharacters(@Source List<Scene> sources) {
+        OpaClient.OpaDecision decision = authService.authorize("query", "povCharacterCharacters", "Character", Map.of());
+        return repository.findRelatedBatch(
+                "Scene",
+                sources.stream().map(Scene::getId).toList(),
+                "-[:POV_CHARACTER]->",
+                "Character",
+                decision,
+                Character.class
+        );
+    }
+
+    @Name("plotthreads")
+    public List<List<PlotThread>> scenePlotthreads(@Source List<Scene> sources) {
         OpaClient.OpaDecision decision = authService.authorize("query", "plotthreads", "PlotThread", Map.of());
-        return repository.findRelated("Scene", scene.getId(), "-[:TIED_TO_THREAD]->", "PlotThread", decision, repository::toPlotThread);
+        return repository.findRelatedBatch(
+                "Scene",
+                sources.stream().map(Scene::getId).toList(),
+                "-[:TIED_TO_THREAD]->",
+                "PlotThread",
+                decision,
+                PlotThread.class
+        );
     }
 }

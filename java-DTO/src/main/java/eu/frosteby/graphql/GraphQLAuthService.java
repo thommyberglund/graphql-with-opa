@@ -2,6 +2,7 @@ package eu.frosteby.graphql;
 
 import io.quarkus.security.identity.SecurityIdentity;
 import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.enterprise.context.ContextNotActiveException;
 import jakarta.inject.Inject;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
 
@@ -23,6 +24,9 @@ public class GraphQLAuthService {
 
     @Inject
     OpaClient opaClient;
+
+    @Inject
+    OpaDecisionCache decisionCache;
 
     @Inject
     SecurityIdentity identity;
@@ -54,13 +58,10 @@ public class GraphQLAuthService {
         }
 
         if (opaClient != null && opaClient.isEnabled()) {
-            OpaClient.OpaDecision decision = opaClient.evaluate(
-                    caller.getPrincipal().getName(),
-                    List.copyOf(caller.getRoles()),
-                    operation,
-                    field,
-                    targetType,
-                    arguments
+            String username = caller.getPrincipal().getName();
+            List<String> roles = List.copyOf(caller.getRoles());
+            OpaClient.OpaDecision decision = evaluateOpaCached(
+                    username, roles, operation, field, targetType, arguments
             );
             if (!decision.allow()) {
                 throw new GraphQLAuthException("Förbjuden: OPA policy '" + field + "'");
@@ -126,6 +127,31 @@ public class GraphQLAuthService {
 
     public SecurityIdentity currentIdentity() {
         return identity;
+    }
+
+    private OpaClient.OpaDecision evaluateOpaCached(
+            String username,
+            List<String> roles,
+            String operation,
+            String field,
+            String targetType,
+            Map<String, Object> arguments
+    ) {
+        boolean cacheable = decisionCache != null && (arguments == null || arguments.isEmpty());
+        if (cacheable) {
+            try {
+                return decisionCache.getOrCompute(
+                        username,
+                        operation,
+                        field,
+                        targetType,
+                        () -> opaClient.evaluate(username, roles, operation, field, targetType, arguments)
+                );
+            } catch (ContextNotActiveException ignored) {
+                // Fall back to direct evaluation outside an active CDI request context
+            }
+        }
+        return opaClient.evaluate(username, roles, operation, field, targetType, arguments);
     }
 
     private boolean isAnonymous(SecurityIdentity caller) {

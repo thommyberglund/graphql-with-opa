@@ -64,11 +64,11 @@ public class OpaClient {
         try {
             HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
             if (response.statusCode() < 200 || response.statusCode() >= 300) {
-                throw new GraphQLAuthException("OPA authorization failed with HTTP " + response.statusCode());
+                throw new GraphQLAuthException("OPA authorization fallerade med  HTTP " + response.statusCode());
             }
             return parseDecision(response.body());
         } catch (IOException e) {
-            throw new GraphQLAuthException("OPA authorization service unavailable: " + e.getMessage(), e);
+            throw new GraphQLAuthException("OPA authorization service är inte tillgänglig: " + e.getMessage(), e);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             throw new GraphQLAuthException("OPA authorization request interrupted", e);
