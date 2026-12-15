@@ -5,7 +5,6 @@ type Character {
     pov_eligible: Boolean
     role: String
     status: String
-    allowedRoles: [String!]
     scenes: [Scene!]
     povCharacterScenes: [Scene!]
     characters: [Character!]
@@ -17,7 +16,6 @@ type HigherPower {
     name: String
     principle: String
     status: String
-    allowedRoles: [String!]
     locations: [Location!]
     formerlyRuledLocations: [Location!]
     organizations: [Organization!]
@@ -31,7 +29,6 @@ type Location {
     kind: String
     name: String
     status: String
-    allowedRoles: [String!]
     higherpowers: [HigherPower!]
     formerlyRuledHigherPowers: [HigherPower!]
     organizations: [Organization!]
@@ -47,7 +44,6 @@ type Organization {
     kind: String
     name: String
     status: String
-    allowedRoles: [String!]
     locations: [Location!]
     higherpowers: [HigherPower!]
     plotthreads: [PlotThread!]
@@ -61,7 +57,6 @@ type PlotThread {
     id: String
     status: String
     title: String
-    allowedRoles: [String!]
     higherpowers: [HigherPower!]
     locations: [Location!]
     organizations: [Organization!]
@@ -76,7 +71,6 @@ type Scene {
     scene_number: Int
     status: String
     title: String
-    allowedRoles: [String!]
     characters: [Character!]
     locations: [Location!]
     povCharacterCharacters: [Character!]

@@ -85,7 +85,6 @@ def extract_graph_model(
     schema: dict[str, Any],
     include_incoming: bool = True,
     exclude_labels: set[str] | None = None,
-    include_auth_fields: bool = False,
 ) -> list[NodeModel]:
     """Extract normalized node models (properties + disambiguated relationships) from APOC schema."""
     exclude_labels = exclude_labels or set()
@@ -108,10 +107,6 @@ def extract_graph_model(
             gql_type = map_property_type(prop_meta)
             prop_list.append((prop_name, gql_type))
             seen_field_names.add(prop_name)
-
-        if include_auth_fields and "allowedRoles" not in seen_field_names:
-            prop_list.append(("allowedRoles", "[String!]"))
-            seen_field_names.add("allowedRoles")
 
         rel_list: list[RelationField] = []
         relationships: dict[str, Any] = meta.get("relationships", {})
@@ -160,13 +155,11 @@ def convert_apoc_to_sdl(
     include_directives: bool = False,
     include_incoming: bool = True,
     exclude_labels: set[str] | None = None,
-    include_auth_fields: bool = False,
 ) -> str:
     models = extract_graph_model(
         schema=schema,
         include_incoming=include_incoming,
         exclude_labels=exclude_labels,
-        include_auth_fields=include_auth_fields,
     )
     used_custom_scalars: set[str] = set()
     lines: list[str] = []
@@ -212,8 +205,7 @@ def convert_apoc_to_sdl(
 
 AUTH_WHERE_PLACEHOLDERS = """        WHERE NOT __authEnabled__
            OR (
-                (n.allowedRoles IS NULL OR any(r IN n.allowedRoles WHERE r IN __authRoles__))
-                AND (__allowAllStatuses__ OR n.status IS NULL OR NOT toLower(n.status) IN __deniedStatuses__)
+                (__allowAllStatuses__ OR n.status IS NULL OR NOT toLower(n.status) IN __deniedStatuses__)
                 AND (NOT __requireOwnerMatch__ OR n.ownerId IS NULL OR n.ownerId = __authUser__)
            )"""
 
@@ -228,7 +220,6 @@ def generate_runtime_sdl(
         schema=schema,
         include_incoming=include_incoming,
         exclude_labels=exclude_labels,
-        include_auth_fields=True,
     )
     used_custom_scalars: set[str] = set()
     lines: list[str] = []
@@ -479,7 +470,6 @@ def main() -> None:
             include_directives=False,
             include_incoming=include_incoming,
             exclude_labels=exclude_labels,
-            include_auth_fields=True,
         )
         sdl_path.parent.mkdir(parents=True, exist_ok=True)
         sdl_path.write_text(sdl, encoding="utf-8")

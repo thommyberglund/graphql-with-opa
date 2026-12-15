@@ -1,0 +1,17 @@
+# Extern data för OPA – exempel
+# Synkas från AD och permission store. Ladda med:
+#   curl -X PUT http://localhost:8181/v1/data/ad_directory -d @examples/ad_directory.json
+#   curl -X PUT http://localhost:8181/v1/data/permissions -d @examples/permissions.json
+
+{
+  "users": {
+    "alice": ["Neo4j-GraphQL-Readers"],
+    "bob": ["Neo4j-GraphQL-Admins"],
+    "carol": ["Neo4j-GraphQL-Editors"]
+  },
+  "role_map": {
+    "Neo4j-GraphQL-Readers": ["reader"],
+    "Neo4j-GraphQL-Editors": ["editor"],
+    "Neo4j-GraphQL-Admins": ["admin"]
+  }
+}

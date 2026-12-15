@@ -23,7 +23,6 @@ class Neo4jGraphRepositoryTest {
                 "pov_eligible", true,
                 "role", "protagonist",
                 "status", "active",
-                "allowedRoles", List.of("admin", "editor"),
                 "ownerId", "alice"
         );
 
@@ -35,7 +34,6 @@ class Neo4jGraphRepositoryTest {
         assertTrue(character.getPov_eligible());
         assertEquals("protagonist", character.getRole());
         assertEquals("active", character.getStatus());
-        assertEquals(List.of("admin", "editor"), character.getAllowedRoles());
     }
 
     @Test

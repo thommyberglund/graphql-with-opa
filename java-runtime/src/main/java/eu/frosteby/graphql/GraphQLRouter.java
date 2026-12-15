@@ -37,6 +37,7 @@ import org.neo4j.graphql.SchemaConfig;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -50,7 +51,6 @@ public class GraphQLRouter {
     private static final Set<String> MUTATION_ROLES = Set.of("admin", "editor");
     private static final Set<String> RESTRICTED_STATUSES = Set.of("draft", "private", "restricted");
 
-    // Type-level role requirements, utöka denna för de noder man vill skydda
     private static final Map<String, Set<String>> TYPE_ROLES = Map.of(
             "HigherPower", Set.of("admin", "editor", "reader")
     );
@@ -64,11 +64,9 @@ public class GraphQLRouter {
     @ConfigProperty(name = "app.graphql.auth.enabled", defaultValue = "true")
     boolean authEnabled;
 
-    // Kör igång init för vert.x
     public void init(@Observes Router router) throws IOException {
         String sdl = loadSdl("/graphql/schema.graphqls");
 
-        // Interceptorn för hela auth-delen
         DataFetchingInterceptor interceptor = (env, delegate) -> {
             SecurityIdentity caller = env.getGraphQlContext().get(SecurityIdentity.class);
             boolean isMutation = env.getParentType() instanceof GraphQLNamedType named
@@ -76,7 +74,6 @@ public class GraphQLRouter {
 
             OpaClient.OpaDecision decision = doKontrollAvRoller(env, caller, isMutation);
 
-            // Här översätts GraphQL till en Cypher query
             Cypher cypher = delegate.get(env);
             String fieldKey = env.getField().getAlias() != null
                     ? env.getField().getAlias()
@@ -92,7 +89,6 @@ public class GraphQLRouter {
 
             String query = bindAuthParams(cypher.getQuery());
 
-            // Kör en neo-query
             try (var session = driver.session()) {
                 if (isMutation) {
                     return session.executeWrite(tx -> tx.run(query, params)
@@ -243,26 +239,62 @@ public class GraphQLRouter {
         if (!authEnabled || decision.allowAllStatuses()) {
             return records;
         }
+        List<String> nodeIds = extractNodeIds(records);
+        Map<String, OpaClient.OpaDecision> nodeDecisions = Map.of();
+        if (opaClient != null && opaClient.isEnabled() && !nodeIds.isEmpty()) {
+            nodeDecisions = opaClient.batchEvaluate(
+                    caller.getPrincipal().getName(),
+                    List.copyOf(caller.getRoles()),
+                    nodeIds
+            );
+        }
+        Map<String, OpaClient.OpaDecision> finalNodeDecisions = nodeDecisions;
         return records.stream()
-                .filter(record -> isRecordAccessible(record, caller, decision))
-                .map(value -> filterNestedRecords(value, caller, decision))
+                .filter(record -> isRecordAccessible(record, caller, decision, finalNodeDecisions))
+                .map(value -> filterNestedRecords(value, caller, decision, finalNodeDecisions))
                 .toList();
+    }
+
+    private List<String> extractNodeIds(List<Object> records) {
+        List<String> ids = new ArrayList<>();
+        for (Object record : records) {
+            if (record instanceof Map<?, ?> map) {
+                Object id = map.get("id");
+                if (id != null) {
+                    ids.add(String.valueOf(id));
+                }
+            }
+        }
+        return ids.stream().distinct().toList();
     }
 
     private boolean isRecordAccessible(
             Object record,
             SecurityIdentity caller,
-            OpaClient.OpaDecision decision
+            OpaClient.OpaDecision decision,
+            Map<String, OpaClient.OpaDecision> nodeDecisions
     ) {
         if (!(record instanceof Map<?, ?> map)) {
             return true;
         }
-        Object allowedRoles = map.get("allowedRoles");
-        if (allowedRoles instanceof List<?> requiredRoles && !requiredRoles.isEmpty()) {
-            boolean hasAllowedRole = requiredRoles.stream()
-                    .anyMatch(r -> caller != null && caller.hasRole(String.valueOf(r)));
-            if (!hasAllowedRole) {
-                return false;
+        Object id = map.get("id");
+        if (id instanceof String nodeId && !nodeDecisions.isEmpty()) {
+            OpaClient.OpaDecision nodeDecision = nodeDecisions.get(nodeId);
+            if (nodeDecision != null) {
+                if (!nodeDecision.allow()) {
+                    return false;
+                }
+                if (nodeDecision.requireOwnerMatch() && !isAnonymous(caller)) {
+                    Object ownerId = map.get("ownerId");
+                    if (ownerId instanceof String owner && !owner.equals(caller.getPrincipal().getName())) {
+                        return false;
+                    }
+                }
+                Object status = map.get("status");
+                if (status instanceof String s && nodeDecision.deniedStatuses().contains(s.toLowerCase())) {
+                    return false;
+                }
+                return true;
             }
         }
         Object status = map.get("status");
@@ -282,18 +314,19 @@ public class GraphQLRouter {
     private Object filterNestedRecords(
             Object value,
             SecurityIdentity caller,
-            OpaClient.OpaDecision decision
+            OpaClient.OpaDecision decision,
+            Map<String, OpaClient.OpaDecision> nodeDecisions
     ) {
         if (value instanceof List<?> list) {
             return list.stream()
-                    .filter(item -> isRecordAccessible(item, caller, decision))
-                    .map(item -> filterNestedRecords(item, caller, decision))
+                    .filter(item -> isRecordAccessible(item, caller, decision, nodeDecisions))
+                    .map(item -> filterNestedRecords(item, caller, decision, nodeDecisions))
                     .toList();
         }
         if (value instanceof Map<?, ?> map) {
             Map<String, Object> filtered = new HashMap<>();
             for (Map.Entry<?, ?> entry : map.entrySet()) {
-                filtered.put(String.valueOf(entry.getKey()), filterNestedRecords(entry.getValue(), caller, decision));
+                filtered.put(String.valueOf(entry.getKey()), filterNestedRecords(entry.getValue(), caller, decision, nodeDecisions));
             }
             return filtered;
         }
