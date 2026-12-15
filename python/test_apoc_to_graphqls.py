@@ -98,7 +98,7 @@ class ApocToGraphqlsTest(unittest.TestCase):
         self.assertIn("MATCH (this)<-[:FEATURES]-(n:Scene)", sdl)
         self.assertIn("MATCH (n:Character)", sdl)
         self.assertIn("WHERE NOT __authEnabled__", sdl)
-        self.assertIn("allowedRoles: [String!]", sdl)
+        self.assertNotIn("allowedRoles", sdl)
 
     def test_update_pom_fields_with_resolvers(self) -> None:
         pom = "<config>\n                            <fieldsWithResolvers>\n                                <param>Old.field</param>\n                            </fieldsWithResolvers>\n</config>"

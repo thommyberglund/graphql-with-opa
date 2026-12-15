@@ -51,8 +51,7 @@ class GraphQLRouterTest {
                 MATCH (n:Character)
                 WHERE NOT __authEnabled__
                    OR (
-                        (n.allowedRoles IS NULL OR any(r IN n.allowedRoles WHERE r IN __authRoles__))
-                        AND (__allowAllStatuses__ OR n.status IS NULL OR NOT toLower(n.status) IN __deniedStatuses__)
+                        (__allowAllStatuses__ OR n.status IS NULL OR NOT toLower(n.status) IN __deniedStatuses__)
                         AND (NOT __requireOwnerMatch__ OR n.ownerId IS NULL OR n.ownerId = __authUser__)
                    )
                 RETURN n
@@ -61,7 +60,6 @@ class GraphQLRouterTest {
         String bound = router.bindAuthParams(raw);
 
         assertTrue(bound.contains("$authEnabled"));
-        assertTrue(bound.contains("$authRoles"));
         assertTrue(bound.contains("$allowAllStatuses"));
         assertTrue(bound.contains("$deniedStatuses"));
         assertTrue(bound.contains("$requireOwnerMatch"));
@@ -70,40 +68,61 @@ class GraphQLRouterTest {
     }
 
     @Test
-    void filterAuthorizedRecordsEnforcesAllowedRolesAndStatuses() {
-        Map<String, Object> matt = Map.of("name", "Matt", "status", "active", "allowedRoles", List.of("admin"));
-        Map<String, Object> camilla = Map.of("name", "Camilla", "status", "active", "allowedRoles", List.of("admin", "editor"));
+    void filterAuthorizedRecordsEnforcesStatusesWhenOpaDisabled() {
+        router.opaClient = null;
+        Map<String, Object> matt = Map.of("name", "Matt", "status", "active");
         Map<String, Object> draftChar = Map.of("name", "Draft", "status", "draft");
         Map<String, Object> publicChar = Map.of("name", "Public", "status", "active");
-        List<Object> records = List.of(matt, camilla, draftChar, publicChar);
+        List<Object> records = List.of(matt, draftChar, publicChar);
 
         OpaClient.OpaDecision readerDecision = new OpaClient.OpaDecision(
                 true, false, Set.of("draft", "private", "restricted"), false
         );
         List<Object> readerVisible = router.filterAuthorizedRecords(records, identity("alice", "reader"), readerDecision);
-        assertEquals(1, readerVisible.size());
-        assertEquals("Public", ((Map<?, ?>) readerVisible.getFirst()).get("name"));
-
-        OpaClient.OpaDecision editorDecision = new OpaClient.OpaDecision(
-                true, false, Set.of("private", "restricted"), false
-        );
-        List<Object> editorVisible = router.filterAuthorizedRecords(records, identity("carol", "editor"), editorDecision);
-        assertEquals(3, editorVisible.size());
-        assertTrue(editorVisible.stream().noneMatch(r -> "Matt".equals(((Map<?, ?>) r).get("name"))));
+        assertEquals(2, readerVisible.size());
 
         OpaClient.OpaDecision adminDecision = new OpaClient.OpaDecision(true, true, Set.of(), false);
         List<Object> adminVisible = router.filterAuthorizedRecords(records, identity("bob", "admin"), adminDecision);
-        assertEquals(4, adminVisible.size());
+        assertEquals(3, adminVisible.size());
+    }
+
+    @Test
+    void filterAuthorizedRecordsUsesOpaBatchDecisionsPerNode() {
+        router.opaClient = new OpaClient() {
+            @Override
+            public boolean isEnabled() {
+                return true;
+            }
+
+            @Override
+            public Map<String, OpaDecision> batchEvaluate(String user, List<String> roles, List<String> nodeIds) {
+                return Map.of(
+                        "n1", new OpaDecision(true, false, Set.of("draft"), false),
+                        "n2", new OpaDecision(false, false, Set.of(), false)
+                );
+            }
+        };
+
+        Map<String, Object> allowed = Map.of("id", "n1", "name", "Allowed", "status", "active");
+        Map<String, Object> denied = Map.of("id", "n2", "name", "Denied", "status", "active");
+        List<Object> records = List.of(allowed, denied);
+
+        OpaClient.OpaDecision fieldDecision = new OpaClient.OpaDecision(true, false, Set.of(), false);
+        List<Object> visible = router.filterAuthorizedRecords(records, identity("alice", "reader"), fieldDecision);
+
+        assertEquals(1, visible.size());
+        assertEquals("Allowed", ((Map<?, ?>) visible.getFirst()).get("name"));
     }
 
     @Test
     void filterAuthorizedRecordsEnforcesOwnerMatchAndNestedLists() {
+        router.opaClient = null;
         Map<String, Object> scene = Map.of(
                 "title", "Opening",
                 "status", "active",
                 "ownerId", "alice",
                 "characters", List.of(
-                        Map.of("name", "Matt", "status", "active", "allowedRoles", List.of("admin")),
+                        Map.of("name", "Matt", "status", "active"),
                         Map.of("name", "Public", "status", "active", "ownerId", "alice")
                 )
         );
@@ -166,7 +185,6 @@ class GraphQLRouterTest {
         });
         GraphQL graphQL = GraphQL.newGraphQL(schema).build();
 
-        // Reader denied when traversing into HigherPower
         ExecutionResult readerResult = graphQL.execute(builder -> builder
                 .query("{ locations { name higherpowers { name } } }")
                 .graphQLContext(Map.of(SecurityIdentity.class, identity("alice", "reader")))
@@ -175,7 +193,6 @@ class GraphQLRouterTest {
         assertTrue(readerResult.getErrors().getFirst().getMessage().contains("higherpowers"));
         assertEquals(List.of("locations:Location", "higherpowers:HigherPower"), evaluatedTargets);
 
-        // Admin allowed and Cypher contains auth WHERE for both root Location and nested HigherPower
         evaluatedTargets.clear();
         ExecutionResult adminResult = graphQL.execute(builder -> builder
                 .query("{ locations { name higherpowers { name } } }")
@@ -188,6 +205,7 @@ class GraphQLRouterTest {
         assertTrue(cypher.contains("MATCH (n:Location)"), cypher);
         assertTrue(cypher.contains("<-[:EXPANDS_INTO]-(n:HigherPower)"), cypher);
         assertFalse(cypher.contains("__auth"), cypher);
+        assertFalse(cypher.contains("allowedRoles"), cypher);
         int authWhereCount = cypher.split("\\$authEnabled", -1).length - 1;
         assertEquals(2, authWhereCount, "Expected auth WHERE push-down on both root and nested relation:\n" + cypher);
     }

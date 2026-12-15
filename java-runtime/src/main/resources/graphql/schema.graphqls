@@ -5,12 +5,10 @@ type Character {
     pov_eligible: Boolean
     role: String
     status: String
-    allowedRoles: [String!]
     scenes: [Scene!] @cypher(statement: """
         MATCH (this)<-[:FEATURES]-(n:Scene)
         WHERE NOT __authEnabled__
            OR (
-                (n.allowedRoles IS NULL OR any(r IN n.allowedRoles WHERE r IN __authRoles__))
                 AND (__allowAllStatuses__ OR n.status IS NULL OR NOT toLower(n.status) IN __deniedStatuses__)
                 AND (NOT __requireOwnerMatch__ OR n.ownerId IS NULL OR n.ownerId = __authUser__)
            )
@@ -20,7 +18,6 @@ type Character {
         MATCH (this)<-[:POV_CHARACTER]-(n:Scene)
         WHERE NOT __authEnabled__
            OR (
-                (n.allowedRoles IS NULL OR any(r IN n.allowedRoles WHERE r IN __authRoles__))
                 AND (__allowAllStatuses__ OR n.status IS NULL OR NOT toLower(n.status) IN __deniedStatuses__)
                 AND (NOT __requireOwnerMatch__ OR n.ownerId IS NULL OR n.ownerId = __authUser__)
            )
@@ -30,7 +27,6 @@ type Character {
         MATCH (this)-[:RELATION]->(n:Character)
         WHERE NOT __authEnabled__
            OR (
-                (n.allowedRoles IS NULL OR any(r IN n.allowedRoles WHERE r IN __authRoles__))
                 AND (__allowAllStatuses__ OR n.status IS NULL OR NOT toLower(n.status) IN __deniedStatuses__)
                 AND (NOT __requireOwnerMatch__ OR n.ownerId IS NULL OR n.ownerId = __authUser__)
            )
@@ -44,12 +40,10 @@ type HigherPower {
     name: String
     principle: String
     status: String
-    allowedRoles: [String!]
     locations: [Location!] @cypher(statement: """
         MATCH (this)-[:EXPANDS_INTO]->(n:Location)
         WHERE NOT __authEnabled__
            OR (
-                (n.allowedRoles IS NULL OR any(r IN n.allowedRoles WHERE r IN __authRoles__))
                 AND (__allowAllStatuses__ OR n.status IS NULL OR NOT toLower(n.status) IN __deniedStatuses__)
                 AND (NOT __requireOwnerMatch__ OR n.ownerId IS NULL OR n.ownerId = __authUser__)
            )
@@ -59,7 +53,6 @@ type HigherPower {
         MATCH (this)-[:FORMERLY_RULED]->(n:Location)
         WHERE NOT __authEnabled__
            OR (
-                (n.allowedRoles IS NULL OR any(r IN n.allowedRoles WHERE r IN __authRoles__))
                 AND (__allowAllStatuses__ OR n.status IS NULL OR NOT toLower(n.status) IN __deniedStatuses__)
                 AND (NOT __requireOwnerMatch__ OR n.ownerId IS NULL OR n.ownerId = __authUser__)
            )
@@ -69,7 +62,6 @@ type HigherPower {
         MATCH (this)<-[:INFLUENCED_BY]-(n:Organization)
         WHERE NOT __authEnabled__
            OR (
-                (n.allowedRoles IS NULL OR any(r IN n.allowedRoles WHERE r IN __authRoles__))
                 AND (__allowAllStatuses__ OR n.status IS NULL OR NOT toLower(n.status) IN __deniedStatuses__)
                 AND (NOT __requireOwnerMatch__ OR n.ownerId IS NULL OR n.ownerId = __authUser__)
            )
@@ -79,7 +71,6 @@ type HigherPower {
         MATCH (this)<-[:INVOLVES]-(n:PlotThread)
         WHERE NOT __authEnabled__
            OR (
-                (n.allowedRoles IS NULL OR any(r IN n.allowedRoles WHERE r IN __authRoles__))
                 AND (__allowAllStatuses__ OR n.status IS NULL OR NOT toLower(n.status) IN __deniedStatuses__)
                 AND (NOT __requireOwnerMatch__ OR n.ownerId IS NULL OR n.ownerId = __authUser__)
            )
@@ -89,7 +80,6 @@ type HigherPower {
         MATCH (this)<-[:LOYAL_TO]-(n:Organization)
         WHERE NOT __authEnabled__
            OR (
-                (n.allowedRoles IS NULL OR any(r IN n.allowedRoles WHERE r IN __authRoles__))
                 AND (__allowAllStatuses__ OR n.status IS NULL OR NOT toLower(n.status) IN __deniedStatuses__)
                 AND (NOT __requireOwnerMatch__ OR n.ownerId IS NULL OR n.ownerId = __authUser__)
            )
@@ -99,7 +89,6 @@ type HigherPower {
         MATCH (this)-[:RIVAL_OF]->(n:HigherPower)
         WHERE NOT __authEnabled__
            OR (
-                (n.allowedRoles IS NULL OR any(r IN n.allowedRoles WHERE r IN __authRoles__))
                 AND (__allowAllStatuses__ OR n.status IS NULL OR NOT toLower(n.status) IN __deniedStatuses__)
                 AND (NOT __requireOwnerMatch__ OR n.ownerId IS NULL OR n.ownerId = __authUser__)
            )
@@ -112,12 +101,10 @@ type Location {
     kind: String
     name: String
     status: String
-    allowedRoles: [String!]
     higherpowers: [HigherPower!] @cypher(statement: """
         MATCH (this)<-[:EXPANDS_INTO]-(n:HigherPower)
         WHERE NOT __authEnabled__
            OR (
-                (n.allowedRoles IS NULL OR any(r IN n.allowedRoles WHERE r IN __authRoles__))
                 AND (__allowAllStatuses__ OR n.status IS NULL OR NOT toLower(n.status) IN __deniedStatuses__)
                 AND (NOT __requireOwnerMatch__ OR n.ownerId IS NULL OR n.ownerId = __authUser__)
            )
@@ -127,7 +114,6 @@ type Location {
         MATCH (this)<-[:FORMERLY_RULED]-(n:HigherPower)
         WHERE NOT __authEnabled__
            OR (
-                (n.allowedRoles IS NULL OR any(r IN n.allowedRoles WHERE r IN __authRoles__))
                 AND (__allowAllStatuses__ OR n.status IS NULL OR NOT toLower(n.status) IN __deniedStatuses__)
                 AND (NOT __requireOwnerMatch__ OR n.ownerId IS NULL OR n.ownerId = __authUser__)
            )
@@ -137,7 +123,6 @@ type Location {
         MATCH (this)<-[:GUARDS]-(n:Organization)
         WHERE NOT __authEnabled__
            OR (
-                (n.allowedRoles IS NULL OR any(r IN n.allowedRoles WHERE r IN __authRoles__))
                 AND (__allowAllStatuses__ OR n.status IS NULL OR NOT toLower(n.status) IN __deniedStatuses__)
                 AND (NOT __requireOwnerMatch__ OR n.ownerId IS NULL OR n.ownerId = __authUser__)
            )
@@ -147,7 +132,6 @@ type Location {
         MATCH (this)<-[:INVOLVES]-(n:PlotThread)
         WHERE NOT __authEnabled__
            OR (
-                (n.allowedRoles IS NULL OR any(r IN n.allowedRoles WHERE r IN __authRoles__))
                 AND (__allowAllStatuses__ OR n.status IS NULL OR NOT toLower(n.status) IN __deniedStatuses__)
                 AND (NOT __requireOwnerMatch__ OR n.ownerId IS NULL OR n.ownerId = __authUser__)
            )
@@ -157,7 +141,6 @@ type Location {
         MATCH (this)<-[:OCCURRED_AT]-(n:Scene)
         WHERE NOT __authEnabled__
            OR (
-                (n.allowedRoles IS NULL OR any(r IN n.allowedRoles WHERE r IN __authRoles__))
                 AND (__allowAllStatuses__ OR n.status IS NULL OR NOT toLower(n.status) IN __deniedStatuses__)
                 AND (NOT __requireOwnerMatch__ OR n.ownerId IS NULL OR n.ownerId = __authUser__)
            )
@@ -167,7 +150,6 @@ type Location {
         MATCH (this)<-[:OPERATES_IN]-(n:Organization)
         WHERE NOT __authEnabled__
            OR (
-                (n.allowedRoles IS NULL OR any(r IN n.allowedRoles WHERE r IN __authRoles__))
                 AND (__allowAllStatuses__ OR n.status IS NULL OR NOT toLower(n.status) IN __deniedStatuses__)
                 AND (NOT __requireOwnerMatch__ OR n.ownerId IS NULL OR n.ownerId = __authUser__)
            )
@@ -177,7 +159,6 @@ type Location {
         MATCH (this)-[:PART_OF]->(n:Location)
         WHERE NOT __authEnabled__
            OR (
-                (n.allowedRoles IS NULL OR any(r IN n.allowedRoles WHERE r IN __authRoles__))
                 AND (__allowAllStatuses__ OR n.status IS NULL OR NOT toLower(n.status) IN __deniedStatuses__)
                 AND (NOT __requireOwnerMatch__ OR n.ownerId IS NULL OR n.ownerId = __authUser__)
            )
@@ -191,12 +172,10 @@ type Organization {
     kind: String
     name: String
     status: String
-    allowedRoles: [String!]
     locations: [Location!] @cypher(statement: """
         MATCH (this)-[:GUARDS]->(n:Location)
         WHERE NOT __authEnabled__
            OR (
-                (n.allowedRoles IS NULL OR any(r IN n.allowedRoles WHERE r IN __authRoles__))
                 AND (__allowAllStatuses__ OR n.status IS NULL OR NOT toLower(n.status) IN __deniedStatuses__)
                 AND (NOT __requireOwnerMatch__ OR n.ownerId IS NULL OR n.ownerId = __authUser__)
            )
@@ -206,7 +185,6 @@ type Organization {
         MATCH (this)-[:INFLUENCED_BY]->(n:HigherPower)
         WHERE NOT __authEnabled__
            OR (
-                (n.allowedRoles IS NULL OR any(r IN n.allowedRoles WHERE r IN __authRoles__))
                 AND (__allowAllStatuses__ OR n.status IS NULL OR NOT toLower(n.status) IN __deniedStatuses__)
                 AND (NOT __requireOwnerMatch__ OR n.ownerId IS NULL OR n.ownerId = __authUser__)
            )
@@ -216,7 +194,6 @@ type Organization {
         MATCH (this)<-[:INVOLVES]-(n:PlotThread)
         WHERE NOT __authEnabled__
            OR (
-                (n.allowedRoles IS NULL OR any(r IN n.allowedRoles WHERE r IN __authRoles__))
                 AND (__allowAllStatuses__ OR n.status IS NULL OR NOT toLower(n.status) IN __deniedStatuses__)
                 AND (NOT __requireOwnerMatch__ OR n.ownerId IS NULL OR n.ownerId = __authUser__)
            )
@@ -226,7 +203,6 @@ type Organization {
         MATCH (this)-[:LOYAL_TO]->(n:HigherPower)
         WHERE NOT __authEnabled__
            OR (
-                (n.allowedRoles IS NULL OR any(r IN n.allowedRoles WHERE r IN __authRoles__))
                 AND (__allowAllStatuses__ OR n.status IS NULL OR NOT toLower(n.status) IN __deniedStatuses__)
                 AND (NOT __requireOwnerMatch__ OR n.ownerId IS NULL OR n.ownerId = __authUser__)
            )
@@ -236,7 +212,6 @@ type Organization {
         MATCH (this)-[:OPERATES_IN]->(n:Location)
         WHERE NOT __authEnabled__
            OR (
-                (n.allowedRoles IS NULL OR any(r IN n.allowedRoles WHERE r IN __authRoles__))
                 AND (__allowAllStatuses__ OR n.status IS NULL OR NOT toLower(n.status) IN __deniedStatuses__)
                 AND (NOT __requireOwnerMatch__ OR n.ownerId IS NULL OR n.ownerId = __authUser__)
            )
@@ -246,7 +221,6 @@ type Organization {
         MATCH (this)-[:RIVAL_OF]->(n:HigherPower)
         WHERE NOT __authEnabled__
            OR (
-                (n.allowedRoles IS NULL OR any(r IN n.allowedRoles WHERE r IN __authRoles__))
                 AND (__allowAllStatuses__ OR n.status IS NULL OR NOT toLower(n.status) IN __deniedStatuses__)
                 AND (NOT __requireOwnerMatch__ OR n.ownerId IS NULL OR n.ownerId = __authUser__)
            )
@@ -256,7 +230,6 @@ type Organization {
         MATCH (this)-[:RIVAL_OF]->(n:Organization)
         WHERE NOT __authEnabled__
            OR (
-                (n.allowedRoles IS NULL OR any(r IN n.allowedRoles WHERE r IN __authRoles__))
                 AND (__allowAllStatuses__ OR n.status IS NULL OR NOT toLower(n.status) IN __deniedStatuses__)
                 AND (NOT __requireOwnerMatch__ OR n.ownerId IS NULL OR n.ownerId = __authUser__)
            )
@@ -268,12 +241,10 @@ type PlotThread {
     id: String
     status: String
     title: String
-    allowedRoles: [String!]
     higherpowers: [HigherPower!] @cypher(statement: """
         MATCH (this)-[:INVOLVES]->(n:HigherPower)
         WHERE NOT __authEnabled__
            OR (
-                (n.allowedRoles IS NULL OR any(r IN n.allowedRoles WHERE r IN __authRoles__))
                 AND (__allowAllStatuses__ OR n.status IS NULL OR NOT toLower(n.status) IN __deniedStatuses__)
                 AND (NOT __requireOwnerMatch__ OR n.ownerId IS NULL OR n.ownerId = __authUser__)
            )
@@ -283,7 +254,6 @@ type PlotThread {
         MATCH (this)-[:INVOLVES]->(n:Location)
         WHERE NOT __authEnabled__
            OR (
-                (n.allowedRoles IS NULL OR any(r IN n.allowedRoles WHERE r IN __authRoles__))
                 AND (__allowAllStatuses__ OR n.status IS NULL OR NOT toLower(n.status) IN __deniedStatuses__)
                 AND (NOT __requireOwnerMatch__ OR n.ownerId IS NULL OR n.ownerId = __authUser__)
            )
@@ -293,7 +263,6 @@ type PlotThread {
         MATCH (this)-[:INVOLVES]->(n:Organization)
         WHERE NOT __authEnabled__
            OR (
-                (n.allowedRoles IS NULL OR any(r IN n.allowedRoles WHERE r IN __authRoles__))
                 AND (__allowAllStatuses__ OR n.status IS NULL OR NOT toLower(n.status) IN __deniedStatuses__)
                 AND (NOT __requireOwnerMatch__ OR n.ownerId IS NULL OR n.ownerId = __authUser__)
            )
@@ -303,7 +272,6 @@ type PlotThread {
         MATCH (this)<-[:TIED_TO_THREAD]-(n:Scene)
         WHERE NOT __authEnabled__
            OR (
-                (n.allowedRoles IS NULL OR any(r IN n.allowedRoles WHERE r IN __authRoles__))
                 AND (__allowAllStatuses__ OR n.status IS NULL OR NOT toLower(n.status) IN __deniedStatuses__)
                 AND (NOT __requireOwnerMatch__ OR n.ownerId IS NULL OR n.ownerId = __authUser__)
            )
@@ -319,12 +287,10 @@ type Scene {
     scene_number: Int
     status: String
     title: String
-    allowedRoles: [String!]
     characters: [Character!] @cypher(statement: """
         MATCH (this)-[:FEATURES]->(n:Character)
         WHERE NOT __authEnabled__
            OR (
-                (n.allowedRoles IS NULL OR any(r IN n.allowedRoles WHERE r IN __authRoles__))
                 AND (__allowAllStatuses__ OR n.status IS NULL OR NOT toLower(n.status) IN __deniedStatuses__)
                 AND (NOT __requireOwnerMatch__ OR n.ownerId IS NULL OR n.ownerId = __authUser__)
            )
@@ -334,7 +300,6 @@ type Scene {
         MATCH (this)-[:OCCURRED_AT]->(n:Location)
         WHERE NOT __authEnabled__
            OR (
-                (n.allowedRoles IS NULL OR any(r IN n.allowedRoles WHERE r IN __authRoles__))
                 AND (__allowAllStatuses__ OR n.status IS NULL OR NOT toLower(n.status) IN __deniedStatuses__)
                 AND (NOT __requireOwnerMatch__ OR n.ownerId IS NULL OR n.ownerId = __authUser__)
            )
@@ -344,7 +309,6 @@ type Scene {
         MATCH (this)-[:POV_CHARACTER]->(n:Character)
         WHERE NOT __authEnabled__
            OR (
-                (n.allowedRoles IS NULL OR any(r IN n.allowedRoles WHERE r IN __authRoles__))
                 AND (__allowAllStatuses__ OR n.status IS NULL OR NOT toLower(n.status) IN __deniedStatuses__)
                 AND (NOT __requireOwnerMatch__ OR n.ownerId IS NULL OR n.ownerId = __authUser__)
            )
@@ -354,7 +318,6 @@ type Scene {
         MATCH (this)-[:TIED_TO_THREAD]->(n:PlotThread)
         WHERE NOT __authEnabled__
            OR (
-                (n.allowedRoles IS NULL OR any(r IN n.allowedRoles WHERE r IN __authRoles__))
                 AND (__allowAllStatuses__ OR n.status IS NULL OR NOT toLower(n.status) IN __deniedStatuses__)
                 AND (NOT __requireOwnerMatch__ OR n.ownerId IS NULL OR n.ownerId = __authUser__)
            )
@@ -367,7 +330,6 @@ type Query {
         MATCH (n:Character)
         WHERE NOT __authEnabled__
            OR (
-                (n.allowedRoles IS NULL OR any(r IN n.allowedRoles WHERE r IN __authRoles__))
                 AND (__allowAllStatuses__ OR n.status IS NULL OR NOT toLower(n.status) IN __deniedStatuses__)
                 AND (NOT __requireOwnerMatch__ OR n.ownerId IS NULL OR n.ownerId = __authUser__)
            )
@@ -377,7 +339,6 @@ type Query {
         MATCH (n:HigherPower)
         WHERE NOT __authEnabled__
            OR (
-                (n.allowedRoles IS NULL OR any(r IN n.allowedRoles WHERE r IN __authRoles__))
                 AND (__allowAllStatuses__ OR n.status IS NULL OR NOT toLower(n.status) IN __deniedStatuses__)
                 AND (NOT __requireOwnerMatch__ OR n.ownerId IS NULL OR n.ownerId = __authUser__)
            )
@@ -387,7 +348,6 @@ type Query {
         MATCH (n:Location)
         WHERE NOT __authEnabled__
            OR (
-                (n.allowedRoles IS NULL OR any(r IN n.allowedRoles WHERE r IN __authRoles__))
                 AND (__allowAllStatuses__ OR n.status IS NULL OR NOT toLower(n.status) IN __deniedStatuses__)
                 AND (NOT __requireOwnerMatch__ OR n.ownerId IS NULL OR n.ownerId = __authUser__)
            )
@@ -397,7 +357,6 @@ type Query {
         MATCH (n:Organization)
         WHERE NOT __authEnabled__
            OR (
-                (n.allowedRoles IS NULL OR any(r IN n.allowedRoles WHERE r IN __authRoles__))
                 AND (__allowAllStatuses__ OR n.status IS NULL OR NOT toLower(n.status) IN __deniedStatuses__)
                 AND (NOT __requireOwnerMatch__ OR n.ownerId IS NULL OR n.ownerId = __authUser__)
            )
@@ -407,7 +366,6 @@ type Query {
         MATCH (n:PlotThread)
         WHERE NOT __authEnabled__
            OR (
-                (n.allowedRoles IS NULL OR any(r IN n.allowedRoles WHERE r IN __authRoles__))
                 AND (__allowAllStatuses__ OR n.status IS NULL OR NOT toLower(n.status) IN __deniedStatuses__)
                 AND (NOT __requireOwnerMatch__ OR n.ownerId IS NULL OR n.ownerId = __authUser__)
            )
@@ -417,7 +375,6 @@ type Query {
         MATCH (n:Scene)
         WHERE NOT __authEnabled__
            OR (
-                (n.allowedRoles IS NULL OR any(r IN n.allowedRoles WHERE r IN __authRoles__))
                 AND (__allowAllStatuses__ OR n.status IS NULL OR NOT toLower(n.status) IN __deniedStatuses__)
                 AND (NOT __requireOwnerMatch__ OR n.ownerId IS NULL OR n.ownerId = __authUser__)
            )

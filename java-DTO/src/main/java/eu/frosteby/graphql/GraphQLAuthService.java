@@ -17,7 +17,6 @@ public class GraphQLAuthService {
     private static final Set<String> MUTATION_ROLES = Set.of("admin", "editor");
     private static final Set<String> RESTRICTED_STATUSES = Set.of("draft", "private", "restricted");
 
-    // Type-level role requirements, utöka denna för de noder man vill skydda
     private static final Map<String, Set<String>> TYPE_ROLES = Map.of(
             "HigherPower", Set.of("admin", "editor", "reader")
     );
@@ -96,21 +95,54 @@ public class GraphQLAuthService {
         return params;
     }
 
+    /**
+     * Node-level access via OPA batch decision using external permission data.
+     * No allowedRoles property is read from the node itself.
+     */
+    public Map<String, OpaClient.OpaDecision> authorizeNodes(List<String> nodeIds) {
+        SecurityIdentity caller = currentIdentity();
+        if (!authEnabled || isAnonymous(caller)) {
+            return Map.of();
+        }
+        if (opaClient != null && opaClient.isEnabled()) {
+            String username = caller.getPrincipal().getName();
+            List<String> roles = List.copyOf(caller.getRoles());
+            return opaClient.batchEvaluate(username, roles, nodeIds);
+        }
+        return Map.of();
+    }
+
     public boolean isNodeAccessible(
             Map<String, Object> props,
             SecurityIdentity caller,
-            OpaClient.OpaDecision decision
+            OpaClient.OpaDecision decision,
+            Map<String, OpaClient.OpaDecision> nodeDecisions
     ) {
-        if (!authEnabled || decision.allowAllStatuses() || props == null) {
+        if (!authEnabled || props == null) {
             return true;
         }
-        Object allowedRoles = props.get("allowedRoles");
-        if (allowedRoles instanceof List<?> requiredRoles && !requiredRoles.isEmpty()) {
-            boolean hasAllowedRole = requiredRoles.stream()
-                    .anyMatch(r -> caller != null && caller.hasRole(String.valueOf(r)));
-            if (!hasAllowedRole) {
-                return false;
+        Object id = props.get("id");
+        if (id instanceof String nodeId && nodeDecisions != null && !nodeDecisions.isEmpty()) {
+            OpaClient.OpaDecision nodeDecision = nodeDecisions.get(nodeId);
+            if (nodeDecision != null) {
+                if (!nodeDecision.allow()) {
+                    return false;
+                }
+                if (nodeDecision.requireOwnerMatch() && !isAnonymous(caller)) {
+                    Object ownerId = props.get("ownerId");
+                    if (ownerId instanceof String owner && !owner.equals(caller.getPrincipal().getName())) {
+                        return false;
+                    }
+                }
+                Object status = props.get("status");
+                if (status instanceof String s && nodeDecision.deniedStatuses().contains(s.toLowerCase())) {
+                    return false;
+                }
+                return true;
             }
+        }
+        if (decision.allowAllStatuses()) {
+            return true;
         }
         Object status = props.get("status");
         if (status instanceof String s && decision.deniedStatuses().contains(s.toLowerCase())) {
@@ -148,7 +180,6 @@ public class GraphQLAuthService {
                         () -> opaClient.evaluate(username, roles, operation, field, targetType, arguments)
                 );
             } catch (ContextNotActiveException ignored) {
-                // Fall back to direct evaluation outside an active CDI request context
             }
         }
         return opaClient.evaluate(username, roles, operation, field, targetType, arguments);

@@ -11,6 +11,7 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.Duration;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -24,6 +25,9 @@ public class OpaClient {
 
     @ConfigProperty(name = "app.opa.url", defaultValue = "http://localhost:8181/v1/data/graphql/authz/decision")
     String opaUrl;
+
+    @ConfigProperty(name = "app.opa.batch-url", defaultValue = "http://localhost:8181/v1/data/graphql/authz/batch_decision")
+    String opaBatchUrl;
 
     @ConfigProperty(name = "app.opa.timeout-ms", defaultValue = "2000")
     long timeoutMs;
@@ -44,34 +48,52 @@ public class OpaClient {
             String targetType,
             Map<String, Object> arguments
     ) {
-        JsonObject input = new JsonObject()
+        JsonObject input = baseInput(user, roles, operation, field, targetType)
+                .put("arguments", toJsonObject(arguments));
+        return post(opaUrl, input, this::parseDecision);
+    }
+
+    public Map<String, OpaDecision> batchEvaluate(
+            String user,
+            List<String> roles,
+            List<String> nodeIds
+    ) {
+        if (nodeIds == null || nodeIds.isEmpty()) {
+            return Map.of();
+        }
+        JsonObject input = baseInput(user, roles, "query", "batch", "Node")
+                .put("nodeIds", new JsonArray(nodeIds));
+        return post(opaBatchUrl, input, body -> parseBatchDecision(body));
+    }
+
+    private JsonObject baseInput(String user, List<String> roles, String operation, String field, String targetType) {
+        return new JsonObject()
                 .put("user", user)
                 .put("roles", new JsonArray(roles))
                 .put("operation", operation)
                 .put("field", field)
-                .put("targetType", targetType)
-                .put("arguments", toJsonObject(arguments));
+                .put("targetType", targetType);
+    }
 
+    private <T> T post(String url, JsonObject input, java.util.function.Function<String, T> parser) {
         String payload = new JsonObject().put("input", input).encode();
-
         HttpRequest request = HttpRequest.newBuilder()
-                .uri(URI.create(opaUrl))
+                .uri(URI.create(url))
                 .timeout(Duration.ofMillis(timeoutMs))
                 .header("Content-Type", "application/json")
                 .POST(HttpRequest.BodyPublishers.ofString(payload))
                 .build();
-
         try {
             HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
             if (response.statusCode() < 200 || response.statusCode() >= 300) {
-                throw new GraphQLAuthException("OPA authorization fallerade med  HTTP " + response.statusCode());
+                throw new GraphQLAuthException("OPA authorization misslyckades med HTTP " + response.statusCode());
             }
-            return parseDecision(response.body());
+            return parser.apply(response.body());
         } catch (IOException e) {
-            throw new GraphQLAuthException("OPA authorization service är inte tillgänglig: " + e.getMessage(), e);
+            throw new GraphQLAuthException("OPA-tjänsten är inte tillgänglig: " + e.getMessage(), e);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
-            throw new GraphQLAuthException("OPA authorization request interrupted", e);
+            throw new GraphQLAuthException("OPA-förfrågan avbruten", e);
         }
     }
 
@@ -106,24 +128,41 @@ public class OpaClient {
         if (rawResult instanceof Boolean allowed) {
             return new OpaDecision(allowed, false, Set.of("draft", "private", "restricted"), false);
         }
-
         if (rawResult instanceof JsonObject obj) {
-            boolean allow = obj.getBoolean("allow", false);
-            boolean allowAllStatuses = obj.getBoolean("allowAllStatuses", false);
-            boolean requireOwnerMatch = obj.getBoolean("requireOwnerMatch", false);
-            Set<String> deniedStatuses = new HashSet<>();
-            JsonArray arr = obj.getJsonArray("deniedStatuses");
-            if (arr != null) {
-                for (Object item : arr) {
-                    if (item != null) {
-                        deniedStatuses.add(item.toString().toLowerCase());
-                    }
+            return parseDecisionObject(obj);
+        }
+        return new OpaDecision(false, false, Set.of(), false);
+    }
+
+    private Map<String, OpaDecision> parseBatchDecision(String body) {
+        JsonObject json = new JsonObject(body);
+        Object rawResult = json.getValue("result");
+        Map<String, OpaDecision> decisions = new HashMap<>();
+        if (rawResult instanceof JsonObject obj) {
+            for (String nodeId : obj.fieldNames()) {
+                Object val = obj.getValue(nodeId);
+                if (val instanceof JsonObject nodeObj) {
+                    decisions.put(nodeId, parseDecisionObject(nodeObj));
                 }
             }
-            return new OpaDecision(allow, allowAllStatuses, Set.copyOf(deniedStatuses), requireOwnerMatch);
         }
+        return decisions;
+    }
 
-        return new OpaDecision(false, false, Set.of(), false);
+    private OpaDecision parseDecisionObject(JsonObject obj) {
+        boolean allow = obj.getBoolean("allow", false);
+        boolean allowAllStatuses = obj.getBoolean("allowAllStatuses", false);
+        boolean requireOwnerMatch = obj.getBoolean("requireOwnerMatch", false);
+        Set<String> deniedStatuses = new HashSet<>();
+        JsonArray arr = obj.getJsonArray("deniedStatuses");
+        if (arr != null) {
+            for (Object item : arr) {
+                if (item != null) {
+                    deniedStatuses.add(item.toString().toLowerCase());
+                }
+            }
+        }
+        return new OpaDecision(allow, allowAllStatuses, Set.copyOf(deniedStatuses), requireOwnerMatch);
     }
 
     public record OpaDecision(

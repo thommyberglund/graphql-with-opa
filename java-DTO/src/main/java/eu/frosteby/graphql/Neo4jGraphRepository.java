@@ -9,6 +9,7 @@ import org.neo4j.driver.Driver;
 import org.neo4j.driver.Value;
 import org.neo4j.driver.types.Node;
 
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -20,8 +21,7 @@ public class Neo4jGraphRepository {
     private static final String AUTH_WHERE_CLAUSE = """
             WHERE NOT $authEnabled
                OR (
-                    (n.allowedRoles IS NULL OR any(r IN n.allowedRoles WHERE r IN $authRoles))
-                    AND ($allowAllStatuses OR n.status IS NULL OR NOT toLower(n.status) IN $deniedStatuses)
+                    ($allowAllStatuses OR n.status IS NULL OR NOT toLower(n.status) IN $deniedStatuses)
                     AND (NOT $requireOwnerMatch OR n.ownerId IS NULL OR n.ownerId = $authUser)
                )
             """;
@@ -46,11 +46,11 @@ public class Neo4jGraphRepository {
         Map<String, Object> params = authService.buildAuthParams(decision);
         SecurityIdentity caller = authService.currentIdentity();
         try (var session = driver.session()) {
-            List<Node> nodes = session.executeRead(tx -> tx.run(query, params)
-                    .list(r -> r.get("n").asNode()));
-            return nodes.stream()
-                    .map(Node::asMap)
-                    .filter(props -> authService.isNodeAccessible(props, caller, decision))
+            List<Map<String, Object>> propsList = session.executeRead(tx -> tx.run(query, params)
+                    .list(r -> r.get("n").asNode().asMap()));
+            Map<String, OpaClient.OpaDecision> nodeDecisions = authorizeNodeIds(propsList);
+            return propsList.stream()
+                    .filter(props -> authService.isNodeAccessible(props, caller, decision, nodeDecisions))
                     .map(props -> mapProps(props, targetType))
                     .toList();
         }
@@ -83,22 +83,42 @@ public class Neo4jGraphRepository {
         params.put("sourceIds", nonNullIds);
 
         SecurityIdentity caller = authService.currentIdentity();
-        Map<String, List<T>> grouped = new HashMap<>();
+        Map<String, List<Map<String, Object>>> rawGrouped = new HashMap<>();
+        List<Map<String, Object>> allTargets = new ArrayList<>();
         try (var session = driver.session()) {
             session.executeRead(tx -> tx.run(query, params).list()).forEach(record -> {
                 String sid = record.get("sourceId").asString();
-                List<T> items = record.get("targets").asList(Value::asNode).stream()
+                List<Map<String, Object>> targets = record.get("targets").asList(Value::asNode).stream()
                         .map(Node::asMap)
-                        .filter(props -> authService.isNodeAccessible(props, caller, decision))
-                        .map(props -> mapProps(props, targetType))
                         .toList();
-                grouped.put(sid, items);
+                rawGrouped.put(sid, targets);
+                allTargets.addAll(targets);
             });
         }
 
+        Map<String, OpaClient.OpaDecision> nodeDecisions = authorizeNodeIds(allTargets);
+
+        Map<String, List<T>> result = new HashMap<>();
+        for (Map.Entry<String, List<Map<String, Object>>> entry : rawGrouped.entrySet()) {
+            result.put(entry.getKey(), entry.getValue().stream()
+                    .filter(props -> authService.isNodeAccessible(props, caller, decision, nodeDecisions))
+                    .map(props -> mapProps(props, targetType))
+                    .toList());
+        }
+
         return sourceIds.stream()
-                .map(id -> id == null ? List.<T>of() : grouped.getOrDefault(id, List.of()))
+                .map(id -> id == null ? List.<T>of() : result.getOrDefault(id, List.of()))
                 .toList();
+    }
+
+    private Map<String, OpaClient.OpaDecision> authorizeNodeIds(List<Map<String, Object>> propsList) {
+        List<String> nodeIds = propsList.stream()
+                .map(p -> p.get("id"))
+                .filter(Objects::nonNull)
+                .map(String::valueOf)
+                .distinct()
+                .toList();
+        return authService.authorizeNodes(nodeIds);
     }
 
     <T> T mapProps(Map<String, Object> props, Class<T> targetType) {

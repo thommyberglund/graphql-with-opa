@@ -92,36 +92,56 @@ class GraphQLAuthServiceTest {
     }
 
     @Test
-    void isNodeAccessibleEnforcesRolesStatusesAndOwnerMatch() {
-        Map<String, Object> matt = Map.of("name", "Matt", "status", "active", "allowedRoles", List.of("admin"));
-        Map<String, Object> camilla = Map.of("name", "Camilla", "status", "active", "allowedRoles", List.of("admin", "editor"));
-        Map<String, Object> draftChar = Map.of("name", "Draft", "status", "draft");
-        Map<String, Object> publicChar = Map.of("name", "Public", "status", "active", "ownerId", "alice");
-        Map<String, Object> bobChar = Map.of("name", "Secret", "status", "active", "ownerId", "bob");
+    void isNodeAccessibleUsesOpaNodeDecisionsWhenAvailable() {
+        Map<String, Object> charProps = Map.of("id", "char-1", "name", "Matt", "status", "active", "ownerId", "alice");
+        Map<String, Object> secretProps = Map.of("id", "char-2", "name", "Secret", "status", "active", "ownerId", "bob");
 
         SecurityIdentity reader = identity("alice", "reader");
-        SecurityIdentity editor = identity("carol", "editor");
-        SecurityIdentity admin = identity("bob", "admin");
+        OpaClient.OpaDecision fieldDecision = new OpaClient.OpaDecision(
+                true, false, Set.of("draft", "private", "restricted"), false
+        );
 
+        Map<String, OpaClient.OpaDecision> nodeDecisions = Map.of(
+                "char-1", new OpaClient.OpaDecision(true, false, Set.of("draft"), false),
+                "char-2", new OpaClient.OpaDecision(false, false, Set.of(), false)
+        );
+
+        assertTrue(authService.isNodeAccessible(charProps, reader, fieldDecision, nodeDecisions));
+        assertFalse(authService.isNodeAccessible(secretProps, reader, fieldDecision, nodeDecisions));
+    }
+
+    @Test
+    void isNodeAccessibleFallsBackToStatusAndOwnerWhenNoNodeDecision() {
+        Map<String, Object> draftChar = Map.of("id", "char-3", "name", "Draft", "status", "draft");
+        Map<String, Object> publicChar = Map.of("id", "char-4", "name", "Public", "status", "active", "ownerId", "alice");
+        Map<String, Object> bobChar = Map.of("id", "char-5", "name", "Secret", "status", "active", "ownerId", "bob");
+
+        SecurityIdentity reader = identity("alice", "reader");
         OpaClient.OpaDecision readerDecision = new OpaClient.OpaDecision(
                 true, false, Set.of("draft", "private", "restricted"), true
         );
-        assertFalse(authService.isNodeAccessible(matt, reader, readerDecision));
-        assertFalse(authService.isNodeAccessible(camilla, reader, readerDecision));
-        assertFalse(authService.isNodeAccessible(draftChar, reader, readerDecision));
-        assertTrue(authService.isNodeAccessible(publicChar, reader, readerDecision));
-        assertFalse(authService.isNodeAccessible(bobChar, reader, readerDecision));
 
-        OpaClient.OpaDecision editorDecision = new OpaClient.OpaDecision(
-                true, false, Set.of("private", "restricted"), false
-        );
-        assertFalse(authService.isNodeAccessible(matt, editor, editorDecision));
-        assertTrue(authService.isNodeAccessible(camilla, editor, editorDecision));
-        assertTrue(authService.isNodeAccessible(draftChar, editor, editorDecision));
-        assertTrue(authService.isNodeAccessible(bobChar, editor, editorDecision));
+        assertFalse(authService.isNodeAccessible(draftChar, reader, readerDecision, Map.of()));
+        assertTrue(authService.isNodeAccessible(publicChar, reader, readerDecision, Map.of()));
+        assertFalse(authService.isNodeAccessible(bobChar, reader, readerDecision, Map.of()));
 
         OpaClient.OpaDecision adminDecision = new OpaClient.OpaDecision(true, true, Set.of(), false);
-        assertTrue(authService.isNodeAccessible(matt, admin, adminDecision));
-        assertTrue(authService.isNodeAccessible(draftChar, admin, adminDecision));
+        assertTrue(authService.isNodeAccessible(draftChar, reader, adminDecision, Map.of()));
+    }
+
+    @Test
+    void isNodeAccessibleEnforcesOwnerMatchFromNodeDecision() {
+        Map<String, Object> ownedByAlice = Map.of("id", "char-1", "status", "active", "ownerId", "alice");
+        Map<String, Object> ownedByBob = Map.of("id", "char-2", "status", "active", "ownerId", "bob");
+
+        SecurityIdentity alice = identity("alice", "reader");
+        OpaClient.OpaDecision fieldDecision = new OpaClient.OpaDecision(true, false, Set.of(), false);
+        Map<String, OpaClient.OpaDecision> nodeDecisions = Map.of(
+                "char-1", new OpaClient.OpaDecision(true, false, Set.of(), true),
+                "char-2", new OpaClient.OpaDecision(true, false, Set.of(), true)
+        );
+
+        assertTrue(authService.isNodeAccessible(ownedByAlice, alice, fieldDecision, nodeDecisions));
+        assertFalse(authService.isNodeAccessible(ownedByBob, alice, fieldDecision, nodeDecisions));
     }
 }

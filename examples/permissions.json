@@ -1,0 +1,12 @@
+# Node-behörigheter för OPA – exempel
+# Mappning nodeId → tillåtna roller och ägare. Ingen property på noderna i Neo4j.
+# Ladda med:
+#   curl -X PUT http://localhost:8181/v1/data/permissions -d @examples/permissions.json
+
+{
+  "nodes": {
+    "char-1": {"roles": ["admin", "editor"], "owner": "alice"},
+    "char-2": {"roles": ["admin"], "owner": "bob"},
+    "scene-1": {"roles": ["admin", "editor", "reader"], "owner": null}
+  }
+}
